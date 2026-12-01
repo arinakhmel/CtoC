@@ -1,8 +1,8 @@
 # CtoC: Traceability Matrix
 
-Maps every story **US-01…US-50** and each of its three Gherkin scenarios to the endpoint, page, entities and response code that implement it, then proposes an implementation order and lists the weak spots.
+Maps every story **US-01…US-51** and each of its three Gherkin scenarios to the endpoint, page, entities and response code that implement it, then proposes an implementation order and lists the weak spots.
 
-**Sources.** The stories and scenarios are in `docs/requirements.md` §4 (150 scenarios, 3 per story; US-43 to US-50 were added on 2026-10-27 for the customer-side decisions). There are no `docs/US-*.md` files. The design is in [`overview.md`](overview.md), [`api.md`](api.md), [`domain-model.md`](domain-model.md) and [`data-model.md`](data-model.md). Digest ids (`OQ-`, `A-`, `C-`, `G-`) refer to [`requirements-digest.md`](../analysis/requirements-digest.md) and to the open questions in `overview.md` §7.
+**Sources.** The stories and scenarios are in `docs/requirements.md` §4 (153 scenarios, 3 per story; US-43 to US-50 were added on 2026-10-27 for the customer-side decisions, US-51 on 2026-12-02). There are no `docs/US-*.md` files. The design is in [`overview.md`](overview.md), [`api.md`](api.md), [`domain-model.md`](domain-model.md) and [`data-model.md`](data-model.md). Digest ids (`OQ-`, `A-`, `C-`, `G-`) refer to [`requirements-digest.md`](../analysis/requirements-digest.md) and to the open questions in `overview.md` §7.
 
 ## How to read the matrix
 
@@ -112,16 +112,17 @@ Maps every story **US-01…US-50** and each of its three Gherkin scenarios to th
 | US-48 | `POST /api/tasks/:id/result/submit` (trigger), `GET /api/me/notifications` | `/notifications` | Notification (`result_submitted`), ResultVersion | S1 [API] the owner gets the «Студент надіслав результат…» notification · S2 [API] submit without files → **409** `NO_RESULT_FILES`, no notification · S3 [API] resubmission after revision creates a new notification |
 | US-49 | `POST /api/mod/tasks/:id/publish`, `…/reject` (trigger), `GET /api/me/notifications` | `/notifications`, `/c/tasks` | Notification (`task_published`, `task_rejected`), Task | S1 [API] «Ваше завдання «Назва» опубліковано» · S2 [API] «…відхилено. Причина: …» carries the moderator's reason · S3 [API] reject without a reason → **400** `REASON_REQUIRED`, status unchanged, no notification |
 | US-50 | `GET /api/my/tasks`, `DELETE /api/tasks/:id`, `GET /api/tasks/:id` | `/c/tasks`, `/c/tasks/:id` | Task, Application | S1 [API] **200**, own tasks with status, price, deadline and `applicationsCount` · S2 [API] another customer's task → **404** `NOT_FOUND`, and the list contains only own tasks · S3 [API] delete before selection → **204**, status `cancelled`, applications `rejected`. After selection → **409** `TASK_HAS_EXECUTOR` |
+| US-51 | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` (names proposed, OQ-49) | `/forgot-password`, `/reset-password`, `/login` | User, EmailToken, Session | S1 [API] valid token and a new password → **200**, password changed, all sessions of the user deleted, login with the new password works · S2 [API] token older than 1 h or already used → **400** `TOKEN_EXPIRED`, UI offers a new request · S3 [API] unknown email → the same **202** as a known one, no email sent |
 
 ---
 
 ## 2. Scenario coverage summary
 
-All **150 scenarios** (50 stories × 3) are mapped. Counted from the matrix above:
+All **153 scenarios** (51 stories × 3) are mapped. Counted from the matrix above:
 
 | Test level | Scenarios | Note |
 |---|---|---|
-| `[API]` | 118 | Includes the 403, 409 and 422 cases. The main automated suite. One of them, US-18/S3, is also `[UI]`. |
+| `[API]` | 121 | Includes the 403, 409 and 422 cases. The main automated suite. One of them, US-18/S3, is also `[UI]`. |
 | `[UI]` | 14 | Mobile layout, absent price or auction controls, local time zone, session expiry |
 | `[CONTENT]` | 11 | Static public pages (US-01 to US-05) |
 | `[DB]` | 4 | Schema limits and encoding. One scenario (US-09/S3) is both `[UI]` and `[DB]`. |
@@ -233,7 +234,7 @@ Rows below marked ✔ are decided. The others stay open.
 
 | ID | Gap | What to do |
 |---|---|---|
-| W-22 ✔ | No customer registration (OQ-04), no login or logout (OQ-11), no display name (OQ-06) | Written as US-43, US-44, US-45, US-46. Password reset stays postponed. |
+| W-22 ✔ | No customer registration (OQ-04), no login or logout (OQ-11), no display name (OQ-06) | Written as US-43, US-44, US-45, US-46. Password reset was written later as US-51 (OQ-49). |
 | W-23 ✔ | No customer-side notifications and no "my tasks" page (OQ-07) | Written as US-47, US-48, US-49, US-50. |
 | W-24 | No funding story for the customer balance (OQ-09) and no withdrawal processing story (OQ-10) | Keep the sandbox top-up and the moderator page as labelled placeholders. Write stories if real money is ever in scope. **Withdrawals (US-36):** the moderator page and its API are built as the A-10 placeholder (api.md §4.1d, OQ-42): mark paid, or reject with the money returned. A real payout stays out of scope. |
 
