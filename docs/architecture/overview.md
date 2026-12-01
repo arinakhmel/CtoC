@@ -166,7 +166,7 @@ Holds the Zod schemas, status enums, `money` helpers (integer kopecks, commissio
 |---|---|---|---|
 | `/` | CtoC: мікрозавдання для студентів-початківців | P | US-01, US-02, US-03 |
 | `/payment-safety` | "Оплата та безпека" | P | US-04 |
-| `/resume-info` | How experience records are confirmed, with an example | P | US-05 |
+| `/resume-info` | Як підтверджуємо досвід | P | US-05 |
 | `/terms` | Умови та поточна комісія | P | US-03 |
 | `/legal/terms` | Умови користування | P | — |
 | `/legal/privacy` | Політика конфіденційності | P | — |
