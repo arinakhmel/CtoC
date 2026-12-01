@@ -142,6 +142,11 @@ export function LandingPage({ page }: { page: PageConfig }) {
             {t('landing.safety')}
           </Link>
         </p>
+        <p>
+          <Link className="link-ghost link-ghost--light" to="/resume-info">
+            {t('landing.resume')}
+          </Link>
+        </p>
       </section>
     </article>
   );

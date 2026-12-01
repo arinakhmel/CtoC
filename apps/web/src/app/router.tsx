@@ -23,6 +23,7 @@ import { VerificationPage } from '../features/verification/pages/VerificationPag
 import { RegisterPage } from '../features/identity/pages/RegisterPage';
 import { LandingPage } from '../features/landing/pages/LandingPage';
 import { PaymentSafetyPage } from '../features/payments/pages/PaymentSafetyPage';
+import { ResumeInfoPage } from '../features/experience/pages/ResumeInfoPage';
 import { SettingsPage } from '../features/settings/pages/SettingsPage';
 import { TermsPage } from '../features/settings/pages/TermsPage';
 import { LegalPage } from '../features/legal/pages/LegalPage';
@@ -55,6 +56,7 @@ const IMPLEMENTED: Record<string, (page: PageConfig) => ReactElement> = {
   '/c/tasks': (page) => <MyTasksPage page={page} />,
   '/': (page) => <LandingPage page={page} />,
   '/payment-safety': (page) => <PaymentSafetyPage page={page} />,
+  '/resume-info': (page) => <ResumeInfoPage page={page} />,
   '/terms': (page) => <TermsPage page={page} />,
   '/mod/settings': (page) => <SettingsPage page={page} />,
   '/legal/terms': (page) => <LegalPage page={page} />,

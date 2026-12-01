@@ -26,7 +26,7 @@ export const PAGES: PageConfig[] = [
   },
   {
     path: "/resume-info",
-    title: "How experience records are confirmed, with an example",
+    title: "Як підтверджуємо досвід",
     access: "P",
     stories: ["US-05"],
   },
