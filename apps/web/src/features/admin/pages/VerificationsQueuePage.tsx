@@ -1,4 +1,4 @@
-import { LIMITS, MESSAGES_UK } from '@ctoc/shared';
+import { LIMITS } from '@ctoc/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL, ApiClientError } from '../../../lib/api';
@@ -8,9 +8,9 @@ import type { PageConfig } from '../../../routes.config';
 import { useDecideVerification, useVerificationQueue, type ModVerification } from '../queries/verifications';
 import { PageTitle } from '../../../ui/PageTitle';
 import { SampleStudentCard } from '../components/SampleStudentCard';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 const codeOf = (error: unknown): string => (error instanceof ApiClientError ? error.code : 'UNKNOWN_ERROR');
 
 /** One document of the queue. «Відхилити» asks for the reason the student will read. */
@@ -56,7 +56,7 @@ function VerificationItem({ item, decide }: { item: ModVerification; decide: Ret
           onSubmit={(event) => {
             event.preventDefault();
             if (reason.trim() === '') {
-              setReasonError(MESSAGES_UK.REASON_REQUIRED);
+              setReasonError(errorText('REASON_REQUIRED'));
               return;
             }
             decide.mutate({ id: item.id, action: 'reject', reason: reason.trim() });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../../../lib/i18n';
 import { useTaskPhoto, type TaskPhotoInfo } from '../queries/photo';
 
 /**
@@ -7,6 +8,7 @@ import { useTaskPhoto, type TaskPhotoInfo } from '../queries/photo';
  */
 export function TaskPhoto({ photo, title }: { photo: TaskPhotoInfo; title: string }) {
   const query = useTaskPhoto(photo);
+  const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!query.data) return;
@@ -15,7 +17,7 @@ export function TaskPhoto({ photo, title }: { photo: TaskPhotoInfo; title: strin
     return () => URL.revokeObjectURL(objectUrl);
   }, [query.data]);
 
-  if (query.isError) return <p role="alert">Фото недоступне.</p>;
-  if (!url) return <p role="status">Завантаження фото…</p>;
-  return <img src={url} alt={`Фото до завдання «${title}»`} style={{ maxWidth: '100%', maxHeight: '24rem' }} />;
+  if (query.isError) return <p role="alert">{t('photo.error')}</p>;
+  if (!url) return <p role="status">{t('photo.loading')}</p>;
+  return <img src={url} alt={t('photo.alt', { title })} style={{ maxWidth: '100%', maxHeight: '24rem' }} />;
 }

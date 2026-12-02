@@ -1,13 +1,14 @@
-import { LIMITS, MESSAGES_UK, createApplicationSchema } from '@ctoc/shared';
+import { LIMITS, createApplicationSchema } from '@ctoc/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
 import { useApply } from '../queries/apply';
+import { errorText } from '../../../lib/errorText';
+import { useI18n } from '../../../lib/i18n';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /**
  * US-18. The «Відгукнутися» button of /tasks/:id. It is visible to every student (decision OQ-19): the API answers
@@ -22,6 +23,7 @@ const messageFor = (code: string): string =>
 export function ApplyButton({ taskId }: { taskId: string }) {
   const navigate = useNavigate();
   const apply = useApply(taskId);
+  const { t } = useI18n();
   const [noteOpen, setNoteOpen] = useState(false);
   const {
     register,
@@ -40,35 +42,35 @@ export function ApplyButton({ taskId }: { taskId: string }) {
 
   return (
     <section aria-labelledby="apply-title">
-      <h2 id="apply-title">Відгук на завдання</h2>
+      <h2 id="apply-title">{t('apply.title')}</h2>
       <button type="button" disabled={apply.isPending || done} onClick={() => apply.mutate(undefined)}>
-        Відгукнутися
+        {t('apply.apply')}
       </button>{' '}
       <button type="button" disabled={apply.isPending || done} aria-expanded={noteOpen} onClick={() => setNoteOpen((open) => !open)}>
-        Відгукнутися із запискою
+        {t('apply.withNote')}
       </button>
 
       {noteOpen && !done && (
-        <form aria-label="Відгук із запискою" noValidate onSubmit={handleSubmit((values) => apply.mutate(values.note))}>
-          <label htmlFor="apply-note">Записка замовнику (необов’язково)</label>
+        <form aria-label={t('apply.form')} noValidate onSubmit={handleSubmit((values) => apply.mutate(values.note))}>
+          <label htmlFor="apply-note">{t('apply.note')}</label>
           <textarea id="apply-note" rows={4} aria-invalid={errors.note ? true : undefined} aria-describedby="apply-note-count" {...register('note')} />
           <p id="apply-note-count">
             {noteLength} / {LIMITS.applicationNoteMax}
           </p>
           {errors.note && <p role="alert">{messageFor(String(errors.note.message))}</p>}
           <button type="submit" disabled={apply.isPending}>
-            Підтвердити
+            {t('common.confirm')}
           </button>
         </form>
       )}
 
-      {apply.isSuccess && <p role="status">Відгук надіслано</p>}
+      {apply.isSuccess && <p role="status">{t('apply.sent')}</p>}
 
       {errorCode && errorCode !== 'AUTH_REQUIRED' && (
         <p role={errorCode === 'ALREADY_APPLIED' ? 'status' : 'alert'}>
           {messageFor(errorCode)}{' '}
-          {errorCode === 'STUDENT_NOT_VERIFIED' && <Link to="/me/verification">Пройти верифікацію</Link>}
-          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">Підтвердити пошту</Link>}
+          {errorCode === 'STUDENT_NOT_VERIFIED' && <Link to="/me/verification">{t('common.verify')}</Link>}
+          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">{t('common.confirmEmail')}</Link>}
         </p>
       )}
     </section>

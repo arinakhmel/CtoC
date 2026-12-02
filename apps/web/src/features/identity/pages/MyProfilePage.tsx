@@ -1,4 +1,4 @@
-import { LIMITS, MESSAGES_UK, skillSchema } from '@ctoc/shared';
+import { LIMITS, skillSchema } from '@ctoc/shared';
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
@@ -8,9 +8,9 @@ import { BioForm } from '../components/BioForm';
 import { ExperienceList, type ExperienceRecord } from '../../experience/components/ExperienceList';
 import { getMyProfile, saveSkills, suggestSkills } from '../queries/skills';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 const codeOf = (error: unknown): string => (error instanceof ApiClientError ? error.code : 'UNKNOWN_ERROR');
 

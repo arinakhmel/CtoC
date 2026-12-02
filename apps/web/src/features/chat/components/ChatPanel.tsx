@@ -1,4 +1,4 @@
-import { LIMITS, MESSAGES_UK, createMessageSchema, type TaskStatus } from '@ctoc/shared';
+import { LIMITS, createMessageSchema, type TaskStatus } from '@ctoc/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -6,9 +6,10 @@ import { useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
 import { formatDeadline } from '../../../lib/money';
 import { useMessages, useSendMessage } from '../queries/chat';
+import { errorText } from '../../../lib/errorText';
+import { useI18n } from '../../../lib/i18n';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 const codeOf = (error: unknown): string => (error instanceof ApiClientError ? error.code : 'UNKNOWN_ERROR');
 
@@ -21,7 +22,7 @@ const codeOf = (error: unknown): string => (error instanceof ApiClientError ? er
 export function ChatPanel({
   taskId,
   status,
-  heading = 'Чат із замовником',
+  heading,
   onClosed,
 }: {
   taskId: string;
@@ -30,6 +31,7 @@ export function ChatPanel({
   /** Called when the API says the chat is closed (409 CHAT_CLOSED): the page that owns the task status fetches it again. */
   onClosed?: () => void;
 }) {
+  const { t } = useI18n();
   const readOnly = status === 'done' || status === 'cancelled';
   const navigate = useNavigate();
   const messages = useMessages(taskId);
@@ -60,17 +62,17 @@ export function ChatPanel({
 
   return (
     <section aria-labelledby="chat-title">
-      <h2 id="chat-title">{heading}</h2>
+      <h2 id="chat-title">{heading ?? t('chat.withCustomer')}</h2>
 
-      {messages.isPending && <p role="status">Завантаження…</p>}
+      {messages.isPending && <p role="status">{t('common.loading')}</p>}
 
-      {messages.isSuccess && messages.data.length === 0 && <p role="status">Повідомлень поки немає.</p>}
+      {messages.isSuccess && messages.data.length === 0 && <p role="status">{t('chat.empty')}</p>}
 
-      <div role="log" aria-label="Повідомлення чату">
+      <div role="log" aria-label={t('chat.log')}>
         <ul>
           {(messages.data ?? []).map((message) => (
             <li key={message.id}>
-              <strong>{message.mine ? 'Ви' : message.from === 'customer' ? 'Замовник' : 'Студент'}:</strong> {message.body}{' '}
+              <strong>{message.mine ? t('chat.you') : message.from === 'customer' ? t('chat.customer') : t('chat.student')}:</strong> {message.body}{' '}
               <time dateTime={message.createdAt}>{formatDeadline(message.createdAt)}</time>
             </li>
           ))}
@@ -81,15 +83,15 @@ export function ChatPanel({
 
       {readOnly ? (
         <p role="status">
-          Чат закрито: завдання {status === 'cancelled' ? 'скасоване' : 'завершене'}. Історія повідомлень залишається доступною.
+          {status === 'cancelled' ? t('chat.closedCancelled') : t('chat.closedDone')}
         </p>
       ) : (
         <form
-          aria-label="Нове повідомлення"
+          aria-label={t('chat.form')}
           noValidate
           onSubmit={handleSubmit((values) => send.mutate(values.body, { onSuccess: () => reset({ body: '' }) }))}
         >
-          <label htmlFor="chat-body">Повідомлення</label>
+          <label htmlFor="chat-body">{t('chat.label')}</label>
           <textarea
             id="chat-body"
             rows={3}
@@ -97,14 +99,14 @@ export function ChatPanel({
             aria-describedby={errors.body ? 'chat-body-error' : undefined}
             {...register('body')}
           />
-          <p>Не більше {LIMITS.messageMax} символів.</p>
+          <p>{t('chat.max', { max: LIMITS.messageMax })}</p>
           {errors.body && (
             <p id="chat-body-error" role="alert">
               {messageFor(String(errors.body.message))}
             </p>
           )}
           <button type="submit" disabled={empty || send.isPending}>
-            Надіслати
+            {t('chat.send')}
           </button>
         </form>
       )}

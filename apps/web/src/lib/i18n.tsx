@@ -1,4 +1,7 @@
+import { enAccount, ukAccount } from './i18n.account';
+import { enCustomer, ukCustomer } from './i18n.customer';
 import { enPages, ukPages } from './i18n.pages';
+import { enWork, ukWork } from './i18n.work';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
@@ -129,6 +132,9 @@ const uk = {
   'notFound.home': 'На головну',
 
   ...ukPages,
+  ...ukAccount,
+  ...ukWork,
+  ...ukCustomer,
 };
 
 export type MessageKey = keyof typeof uk;
@@ -256,6 +262,9 @@ const en: Record<MessageKey, string> = {
   'notFound.home': 'Back to home',
 
   ...enPages,
+  ...enAccount,
+  ...enWork,
+  ...enCustomer,
 };
 
 export const LANGS = ['uk', 'en'] as const;
@@ -266,6 +275,13 @@ export const LANG_STORAGE_KEY = 'ctoc.lang';
 /** Replaces `{name}` in a text with the value of `vars.name`. */
 const fill = (text: string, vars?: Record<string, string | number>) =>
   vars ? text.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match)) : text;
+
+/**
+ * The language of the current render, for plain helpers that are not hooks (errorText, formatUah). The provider sets it while it
+ * renders, so a language switch re-renders the tree with the new value.
+ */
+let activeLang: Lang = 'uk';
+export const currentLang = (): Lang => activeLang;
 
 export const translate = (lang: Lang, key: MessageKey, vars?: Record<string, string | number>) => fill(DICTIONARIES[lang][key] ?? uk[key], vars);
 
@@ -304,6 +320,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  activeLang = lang;
   const value = useMemo<I18nValue>(() => ({ lang, setLang, t: (key, vars) => translate(lang, key, vars) }), [lang, setLang]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

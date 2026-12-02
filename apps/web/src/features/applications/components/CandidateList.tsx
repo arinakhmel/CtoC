@@ -1,13 +1,13 @@
-import { APPLICATION_STATUS_UK, MESSAGES_UK } from '@ctoc/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
 import { formatUah } from '../../../lib/money';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 import { newIdempotencyKey, useAssign } from '../queries/assign';
 import type { Candidate } from '../queries/candidates';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /**
  * US-24. The applicants of a task. Each name is a plain link to the public profile /u/:userId (sc.1): it opens as a page,
@@ -20,9 +20,10 @@ const messageFor = (code: string): string =>
  */
 export function CandidateList({ taskId, candidates, canSelect, priceKopecks }: { taskId: string; candidates: Candidate[]; canSelect: boolean; priceKopecks: number }) {
   const assign = useAssign(taskId);
+  const { t } = useI18n();
   const [confirming, setConfirming] = useState<{ applicationId: string; key: string } | null>(null);
 
-  if (candidates.length === 0) return <p role="status">Відгуків поки немає.</p>;
+  if (candidates.length === 0) return <p role="status">{t('candidates.none')}</p>;
 
   const errorCode = assign.isError ? (assign.error instanceof ApiClientError ? assign.error.code : 'UNKNOWN_ERROR') : null;
   const confirmSelect = () => {
@@ -38,40 +39,40 @@ export function CandidateList({ taskId, candidates, canSelect, priceKopecks }: {
 
   return (
     <>
-    <ul aria-label="Відгуки студентів">
+    <ul aria-label={t('candidates.list')}>
       {candidates.map((candidate) => (
         <li key={candidate.id}>
           <article aria-labelledby={`candidate-${candidate.id}`}>
             <h3 id={`candidate-${candidate.id}`}>
               <Link to={`/u/${candidate.student.id}`}>{candidate.student.displayName}</Link>
             </h3>
-            {candidate.student.verified && <p className="badge badge-verified">Верифікований студент</p>}
-            {candidate.student.bio !== '' && <p className="bio">Про мене: {candidate.student.bio}</p>}
+            {candidate.student.verified && <p className="badge badge-verified">{t('candidates.verified')}</p>}
+            {candidate.student.bio !== '' && <p className="bio">{t('candidates.bio')} {candidate.student.bio}</p>}
             {candidate.student.skills.length > 0 && (
-              <ul aria-label="Навички" className="skills">
+              <ul aria-label={t('candidates.skills')} className="skills">
                 {candidate.student.skills.map((name) => (
                   <li key={name}>{name}</li>
                 ))}
               </ul>
             )}
             <p>
-              Статус відгуку: <strong className="status-pill" data-status={candidate.status}>{APPLICATION_STATUS_UK[candidate.status]}</strong>
+              {t('candidates.status')} <strong className="status-pill" data-status={candidate.status}>{t(`candidates.status.${candidate.status}` as MessageKey)}</strong>
             </p>
-            {candidate.note && <p>Записка: {candidate.note}</p>}
+            {candidate.note && <p>{t('candidates.note')} {candidate.note}</p>}
             {candidate.status === 'accepted' ? (
               <p>
-                <strong>Обрано виконавцем</strong>
+                <strong>{t('candidates.chosen')}</strong>
               </p>
             ) : confirming?.applicationId === candidate.id ? (
-              <div role="group" aria-label={`Підтвердження вибору: ${candidate.student.displayName}`}>
+              <div role="group" aria-label={t('candidates.confirmGroup', { name: candidate.student.displayName })}>
                 <p>
-                  Обрати {candidate.student.displayName} виконавцем і зарезервувати {formatUah(priceKopecks)}?
+                  {t('candidates.confirmQuestion', { name: candidate.student.displayName, price: formatUah(priceKopecks) })}
                 </p>
                 <button type="button" disabled={assign.isPending} onClick={confirmSelect}>
-                  Підтвердити вибір
+                  {t('candidates.confirm')}
                 </button>{' '}
                 <button type="button" disabled={assign.isPending} onClick={() => setConfirming(null)}>
-                  Скасувати
+                  {t('common.cancel')}
                 </button>
               </div>
             ) : (
@@ -80,7 +81,7 @@ export function CandidateList({ taskId, candidates, canSelect, priceKopecks }: {
                 disabled={!canSelect || candidate.status !== 'sent' || assign.isPending}
                 onClick={() => setConfirming({ applicationId: candidate.id, key: newIdempotencyKey() })}
               >
-                Обрати виконавцем
+                {t('candidates.select')}
               </button>
             )}
           </article>
@@ -89,7 +90,7 @@ export function CandidateList({ taskId, candidates, canSelect, priceKopecks }: {
     </ul>
       {errorCode && (
         <p role="alert">
-          {messageFor(errorCode)} {errorCode === 'INSUFFICIENT_FUNDS' && <Link to="/c/balance">Поповнити баланс</Link>}
+          {messageFor(errorCode)} {errorCode === 'INSUFFICIENT_FUNDS' && <Link to="/c/balance">{t('candidates.topUp')}</Link>}
         </p>
       )}
     </>

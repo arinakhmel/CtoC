@@ -7,22 +7,23 @@ import { markLoggedIn } from '../../../lib/queryClient';
 import type { SessionUser } from '../queries/login';
 import { ME_KEY } from '../queries/session';
 import './TeamLogin.css';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 
 const HOME_BY_ROLE: Record<SessionUser['user']['role'], string> = { student: '/feed', customer: '/c/tasks', moderator: '/mod/verifications' };
 
-const ACCOUNTS: { id: TeamLoginAccount; label: string; hint: string }[] = [
-  { id: 'student', label: 'Студент', hint: 'стрічка, відгуки, робота' },
-  { id: 'customer', label: 'Замовник', hint: 'завдання, кандидати, баланс' },
-  { id: 'moderator', label: 'Модератор', hint: 'черги, документи, виплати' },
+const ACCOUNTS: { id: TeamLoginAccount; label: MessageKey; hint: MessageKey }[] = [
+  { id: 'student', label: 'team.student', hint: 'team.studentHint' },
+  { id: 'customer', label: 'team.customer', hint: 'team.customerHint' },
+  { id: 'moderator', label: 'team.moderator', hint: 'team.moderatorHint' },
 ];
 
-const errorText = (error: unknown): string => {
-  if (!(error instanceof ApiClientError)) return 'Щось пішло не так. Спробуйте ще раз.';
-  if (error.code === 'INVALID_CREDENTIALS') return 'Код не підходить.';
-  if (error.code === 'RATE_LIMITED') return 'Забагато спроб. Зачекайте 15 хвилин.';
-  if (error.code === 'NOT_FOUND') return 'Цього демо-акаунта немає на сервері.';
-  if (error.code === 'NETWORK_ERROR') return 'Немає зв’язку із сервером.';
-  return 'Щось пішло не так. Спробуйте ще раз.';
+const errorKey = (error: unknown): MessageKey => {
+  if (!(error instanceof ApiClientError)) return 'team.errUnknown';
+  if (error.code === 'INVALID_CREDENTIALS') return 'team.errCode';
+  if (error.code === 'RATE_LIMITED') return 'team.errRate';
+  if (error.code === 'NOT_FOUND') return 'team.errAccount';
+  if (error.code === 'NETWORK_ERROR') return 'team.errNetwork';
+  return 'team.errUnknown';
 };
 
 /**
@@ -31,6 +32,7 @@ const errorText = (error: unknown): string => {
  */
 export function TeamLogin() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: ['team-login'],
@@ -42,7 +44,7 @@ export function TeamLogin() {
   const [code, setCode] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   if (status.data?.enabled !== true) return null;
 
@@ -54,7 +56,7 @@ export function TeamLogin() {
       await apiPost<void>('/auth/team-login/check', { code });
       setAccepted(true);
     } catch (failure) {
-      setError(errorText(failure));
+      setError(errorKey(failure));
     } finally {
       setBusy(false);
     }
@@ -69,7 +71,7 @@ export function TeamLogin() {
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
       navigate(HOME_BY_ROLE[user.role]);
     } catch (failure) {
-      setError(errorText(failure));
+      setError(errorKey(failure));
       setBusy(false);
     }
   };
@@ -80,31 +82,31 @@ export function TeamLogin() {
         <span className="team-login__q" aria-hidden="true">
           ?
         </span>
-        <span id="team-login-title">Для команди</span>
+        <span id="team-login-title">{t('team.title')}</span>
       </button>
       {open && (
         <div id="team-login-body" className="team-login__body">
           {!accepted ? (
-            <form onSubmit={check} aria-label="Код команди" className="team-login__form">
-              <label htmlFor="team-code">Код команди</label>
+            <form onSubmit={check} aria-label={t('team.code')} className="team-login__form">
+              <label htmlFor="team-code">{t('team.code')}</label>
               <span className="team-login__row">
                 <input id="team-code" type="password" inputMode="numeric" autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} />
                 <button type="submit" disabled={busy || code.trim() === ''}>
-                  Відкрити
+                  {t('team.open')}
                 </button>
               </span>
             </form>
           ) : (
-            <div className="team-login__accounts" role="group" aria-label="Демо-акаунти">
+            <div className="team-login__accounts" role="group" aria-label={t('team.accounts')}>
               {ACCOUNTS.map((account) => (
                 <button key={account.id} type="button" disabled={busy} onClick={() => enter(account.id)}>
-                  <strong>{account.label}</strong>
-                  <span>{account.hint}</span>
+                  <strong>{t(account.label)}</strong>
+                  <span>{t(account.hint)}</span>
                 </button>
               ))}
             </div>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{t(error)}</p>}
         </div>
       )}
     </section>

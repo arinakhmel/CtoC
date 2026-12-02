@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useI18n } from '../../../lib/i18n';
 import { formatUah } from '../../../lib/money';
 
 interface PriceBlockProps {
@@ -16,6 +17,7 @@ interface PriceBlockProps {
  * the pairs stack on a narrow screen, so the net never runs into the gross (sc.3). No net line without a snapshot.
  */
 export function PriceBlock({ priceKopecks, netKopecks, grossLabel, compact = false }: PriceBlockProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(!compact);
   const netId = useId();
   const hasNet = typeof netKopecks === 'number';
@@ -28,14 +30,14 @@ export function PriceBlock({ priceKopecks, netKopecks, grossLabel, compact = fal
           {compact && hasNet && (
             <button type="button" className="star-toggle" aria-expanded={open} aria-controls={netId} onClick={() => setOpen((value) => !value)}>
               <span aria-hidden="true">★</span>
-              <span className="visually-hidden">Скільки я отримаю після комісії</span>
+              <span className="visually-hidden">{t('price.netToggle')}</span>
             </button>
           )}
         </dd>
       </div>
       {hasNet && (
         <div className="price-block__row price-block__row--net" id={netId} hidden={!open}>
-          <dt>Ви отримаєте (після комісії)</dt>
+          <dt>{t('price.net')}</dt>
           <dd>
             <strong>{formatUah(netKopecks)}</strong>
           </dd>

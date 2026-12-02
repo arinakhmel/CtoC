@@ -1,30 +1,15 @@
 import { Link } from 'react-router-dom';
 import type { PageConfig } from '../../../routes.config';
 import { PageTitle } from '../../../ui/PageTitle';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 
 /** The stages of a deal in the order they happen (US-04 sc.1). Each one is a block of the list; the CSS puts them in one column on a phone (sc.3). */
 const STAGES = [
-  {
-    id: 'reserve',
-    title: 'Резервування коштів замовником',
-    text: 'Коли замовник обирає виконавця, він резервує всю ціну завдання ще до початку роботи. Ці гроші вже зарезервовані, замовник не може їх витратити на інше, і ви бачите, що оплата є.',
-  },
-  {
-    id: 'work',
-    title: 'Виконання завдання',
-    text: 'Ви виконуєте завдання за умовами та завантажуєте результат на платформу.',
-  },
-  {
-    id: 'review',
-    title: 'Перевірка результату',
-    text: 'Замовник перевіряє роботу: приймає її або повертає на доопрацювання з коментарем. Поки результат не прийнято, зарезервована сума лишається на утриманні.',
-  },
-  {
-    id: 'payout',
-    title: 'Виплата на картку',
-    text: 'Після того як замовник підтвердив результат, сума за мінусом комісії платформи зараховується на ваш баланс. Звідти ви подаєте заявку на виведення на банківську картку.',
-  },
-] as const;
+  { id: 'reserve', title: 'safety.reserveTitle', text: 'safety.reserveText' },
+  { id: 'work', title: 'safety.workTitle', text: 'safety.workText' },
+  { id: 'review', title: 'safety.reviewTitle', text: 'safety.reviewText' },
+  { id: 'payout', title: 'safety.payoutTitle', text: 'safety.payoutText' },
+] as const satisfies readonly { id: string; title: MessageKey; text: MessageKey }[];
 
 /**
  * /payment-safety: US-04. A public page (no sign-in) that explains the whole safe deal before registration: the customer reserves the
@@ -32,37 +17,38 @@ const STAGES = [
  * value is on /terms (US-03), so it is written once. The note on the MVP is the honest part (OQ-48): the money is simulated.
  */
 export function PaymentSafetyPage({ page }: { page: PageConfig }) {
+  const { t } = useI18n();
   return (
     <article aria-labelledby="page-title" className="payment-safety">
       <h1 id="page-title"><PageTitle page={page} /></h1>
-      <p>Ви отримаєте гроші за свою роботу: оплата зарезервована ще до того, як ви почнете. Ось як проходить безпечна угода від початку до кінця.</p>
+      <p>{t('safety.intro')}</p>
 
       <section aria-labelledby="stages-title">
-        <h2 id="stages-title">Як проходить угода</h2>
+        <h2 id="stages-title">{t('safety.stagesTitle')}</h2>
         <ol className="payment-stages">
           {STAGES.map((stage) => (
             <li key={stage.id}>
-              <h3>{stage.title}</h3>
-              <p>{stage.text}</p>
+              <h3>{t(stage.title)}</h3>
+              <p>{t(stage.text)}</p>
             </li>
           ))}
         </ol>
       </section>
 
       <section aria-labelledby="guarantees-title">
-        <h2 id="guarantees-title">Що це означає для вас</h2>
+        <h2 id="guarantees-title">{t('safety.guaranteesTitle')}</h2>
         <ul>
-          <li>Замовник резервує кошти до початку роботи, тому ви не працюєте безкоштовно.</li>
-          <li>Виплата на картку відбувається після підтвердження результату замовником.</li>
+          <li>{t('safety.g1')}</li>
+          <li>{t('safety.g2')}</li>
         </ul>
         <p>
-          Розмір комісії платформи вказано на сторінці <Link to="/terms">«Умови та поточна комісія»</Link>.
+          {t('safety.commission')} <Link to="/terms">{t('safety.commissionLink')}</Link>.
         </p>
       </section>
 
       <section aria-labelledby="demo-title">
-        <h2 id="demo-title">Про демонстраційну версію</h2>
-        <p>У демонстраційній версії кошти умовні, а виплату на картку підтверджує модератор вручну.</p>
+        <h2 id="demo-title">{t('safety.demoTitle')}</h2>
+        <p>{t('safety.demoText')}</p>
       </section>
     </article>
   );

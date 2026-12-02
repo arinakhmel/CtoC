@@ -1,4 +1,4 @@
-import { LIMITS, MESSAGES_UK, TASK_STATUS_UK } from '@ctoc/shared';
+import { LIMITS } from '@ctoc/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -8,9 +8,10 @@ import { ResultReview } from '../../delivery/components/ResultReview';
 import { ChatPanel } from '../../chat/components/ChatPanel';
 import { ApiClientError } from '../../../lib/api';
 import { formatUah } from '../../../lib/money';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /** The chat shows from assignment on, and its history stays, read-only, after the task is done or cancelled (INV-22). */
 const CHAT_STATUSES = ['in_progress', 'in_review', 'revision', 'done', 'cancelled'];
@@ -33,6 +34,7 @@ export function CustomerTaskPage() {
   const navigate = useNavigate();
   const candidates = useCandidates(id);
   const client = useQueryClient();
+  const { t } = useI18n();
 
   const errorCode = candidates.isError ? (candidates.error instanceof ApiClientError ? candidates.error.code : 'UNKNOWN_ERROR') : null;
 
@@ -49,31 +51,31 @@ export function CustomerTaskPage() {
 
   return (
     <article aria-labelledby="page-title">
-      <h1 id="page-title">{data ? data.task.title : 'Завдання'}</h1>
+      <h1 id="page-title">{data ? data.task.title : t('cTask.fallbackTitle')}</h1>
 
       {errorCode && errorCode !== 'AUTH_REQUIRED' && (
         <p role="alert">
           {messageFor(errorCode)}{' '}
-          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">Підтвердити пошту</Link>}
+          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">{t('common.confirmEmail')}</Link>}
         </p>
       )}
 
-      {candidates.isPending && <p role="status">Завантаження…</p>}
+      {candidates.isPending && <p role="status">{t('common.loading')}</p>}
 
       {data && (
         <>
           <p>
-            Статус: <strong className="status-pill" data-status={data.task.status}>{TASK_STATUS_UK[data.task.status]}</strong>
+            {t('common.status')} <strong className="status-pill" data-status={data.task.status}>{t(`status.task.${data.task.status}` as MessageKey)}</strong>
             {/* The text the moderator saved, as it is (api.md §4.3d): the default «Відхилено модератором» or a custom reason. */}
-            {data.task.status === 'rejected' && data.task.moderationReason && <> · Причина: {data.task.moderationReason}</>}
+            {data.task.status === 'rejected' && data.task.moderationReason && <> · {t('cTask.reason')} {data.task.moderationReason}</>}
           </p>
-          <p>Фіксована ціна: {formatUah(data.task.priceKopecks)}</p>
+          <p>{t('cTask.price', { price: formatUah(data.task.priceKopecks) })}</p>
           <section aria-labelledby="candidates-title">
-            <h2 id="candidates-title">Відгуки студентів</h2>
+            <h2 id="candidates-title">{t('cTask.candidates')}</h2>
             {data.task.status === 'published' && deadlinePassed && (
-              <p role="status">Строк виконання завдання минув, тому обрати виконавця вже не можна.</p>
+              <p role="status">{t('cTask.deadlinePassed')}</p>
             )}
-            {data.truncated && <p role="status">Показано перші {LIMITS.candidatesMax} відгуків, решту поки не видно.</p>}
+            {data.truncated && <p role="status">{t('cTask.truncated', { count: LIMITS.candidatesMax })}</p>}
             <CandidateList taskId={data.task.id} candidates={data.applications} canSelect={canSelect} priceKopecks={data.task.priceKopecks} />
           </section>
           {RESULT_STATUSES.includes(data.task.status) && <ResultReview taskId={data.task.id} status={data.task.status} />}
@@ -81,7 +83,7 @@ export function CustomerTaskPage() {
             <ChatPanel
               taskId={data.task.id}
               status={data.task.status}
-              heading="Чат із виконавцем"
+              heading={t('cTask.chat')}
               // The chat closed since this page was loaded: this page takes its status from the candidate list.
               onClosed={() => void client.invalidateQueries({ queryKey: candidatesKey(id) })}
             />

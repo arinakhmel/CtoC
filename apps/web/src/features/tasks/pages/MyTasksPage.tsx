@@ -8,9 +8,9 @@ import { formatDeadline, formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { useDeleteTask, useMyTasks, type MyTask } from '../queries/myTasks';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /** The owner may delete a task only before an executor is chosen (INV-13, A-08): while it is on moderation or published. */
 const DELETABLE = ['pending_moderation', 'published'];
