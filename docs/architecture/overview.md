@@ -174,6 +174,8 @@ Holds the Zod schemas, status enums, `money` helpers (integer kopecks, commissio
 | `/register` | Sign-up, choosing student or customer, with display name | P | US-06, US-43, US-44 |
 | `/login` | Login. Logout is a button in the header of every page. | P | US-45, US-46 |
 | `/confirm-email` | Result of the confirmation link, resend | P | US-07 |
+| `/forgot-password` | Request a password reset link by email | P | US-51 |
+| `/reset-password` | Set a new password from the emailed link | P | US-51 |
 | `/u/:userId` | Public student profile: badge, skills, bio, experience | P | US-09, US-10, US-11, US-24, US-37, US-38 |
 | `/me/profile` | Edit skills and bio | S- / S+ | US-10, US-11, US-38/S3 |
 | `/me/verification` | Upload a student document and see its status | S- | US-08, US-39/S2 |
@@ -193,7 +195,7 @@ Holds the Zod schemas, status enums, `money` helpers (integer kopecks, commissio
 | `/mod/withdrawals` | "Заявки на виведення" | M | US-36 (A-10, OQ-10, OQ-42) |
 | `/mod/settings` | Комісія платформи | M | US-03/S3 |
 
-Every one of the 50 stories (US-01 to US-42 and the added US-43 to US-50) appears in at least one page row. Logout (US-46) is a header button and is listed on the `/login` row.
+Every one of the 51 stories (US-01 to US-42 and the added US-43 to US-51) appears in at least one page row. Logout (US-46) is a header button and is listed on the `/login` row.
 
 ---
 
@@ -241,7 +243,7 @@ These are stories that are not covered, or that contradict each other or the des
 | OQ-06 | Ask for a display name at sign-up | **Yes.** 2–60 characters. Written as US-44. | domain-model User |
 | OQ-07 | Customer notifications and a "My tasks" page | **Yes.** Written as US-47, US-48, US-49 and US-50. | `/c/tasks`, `GET /api/my/tasks`, notification types |
 | OQ-08 | Customer cancels after selecting an executor | **No.** The customer may delete only before selection. After it, only a moderator resolves (A-09). | domain-model §3.1 |
-| OQ-11 | Login and logout stories | **Yes.** Password reset stays postponed. Written as US-45 and US-46. | `api.md` auth endpoints, ADR-0006 |
+| OQ-11 | Login and logout stories | **Yes.** Written as US-45 and US-46. Password reset was postponed and is now US-51 (OQ-49). | `api.md` auth endpoints, ADR-0006 |
 | OQ-12 | US-34/S2 and S3 gateway and webhook scenarios | **Replaced** by tests for the simulated payment provider. | `traceability.md` US-34 |
 | OQ-19 | Feed visibility (was W-02): US-12 says verified students only, US-18/S3 has a non-verified student pressing «Відгукнутися» | **Variant B.** Any student with a confirmed email reads the feed and task details. Only applying needs verification. | `api.md`, overview §4, INV-02, ADR-0006, `traceability.md` |
 
@@ -289,3 +291,4 @@ These are stories that are not covered, or that contradict each other or the des
 | OQ-46 | US-50: (a) US-50 sc.2 asks for 404 on the management page of another customer's task, while `api.md` §1 gives 403 `NOT_TASK_OWNER` to every owner action (OQ-29(d), OQ-30(f), OQ-31(e)). (b) Cancelling a task rejects its `sent` applications (A-14, open since OQ-29(c)). (c) The number of applications is returned for every task, the page shows it for published ones. | (a) Decided with the implementation: only `GET /api/tasks/:id/applications` (the data of `/c/tasks/:id`) is 404 for another customer's task. Assign, accept, return, delete and chat keep 403; one decision for all of them is still open for the product owner. (b) Done: `DELETE /api/tasks/:id` rejects them in the same transaction (the route is in the applications module, like assign). The students are not notified. (c) As described. |
 | OQ-47 | US-03: (a) `PUT /api/mod/settings` writes only the commission (`commissionBp`). The table `settings` also allows `min_price_kopecks` and `max_price_kopecks`, and the page table said «price limits, university domains», but the limits are constants in `LIMITS` that the schemas of US-16/US-17 use, and no story asks to change them. Decided for the MVP: not settable, the title of `/mod/settings` is «Комісія платформи». (b) The commission is shown on `/terms` only. The home page `/` is the stub of US-01 and gets the same line when it is built. (c) The commission is a rate, so only a percent is shown, never a fixed sum (the checklist allows both). | Open |
 | OQ-48 | US-04: the page `/payment-safety` tells a student, before registration, that the customer reserves the money before the work and that the payout goes to a card after the customer confirms. In the MVP the escrow is simulated (ADR-0007) and the payout to a card is made by a moderator by hand (A-10), so a promise without a note would say more than the product does. Decided: the page has a short note «У демонстраційній версії кошти умовні, а виплату на картку підтверджує модератор вручну». The note must be removed or reworded when a real payment provider is connected. The commission value is not repeated on the page: it is on `/terms` (US-03). | Open |
+| OQ-49 | Password reset was postponed (OQ-11, W-22). The product owner asked for it. No story existed, and `api.md`, `data-model.md` and ADR-0006 do not describe the endpoints or the token table. | **Written as US-51.** Link valid for **1 hour** (US-07 uses 24 h). Reuses the email-token mechanism of US-07. The answer to a request is the same for a known and an unknown email (a silent 202). After a successful reset every session of the user is deleted. Requests are rate limited like login (US-45/S3). Endpoints, error codes and the token table are specified in `api.md` and `data-model.md` when US-51 is implemented. | `requirements.md` US-51, ADR-0006 |

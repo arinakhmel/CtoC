@@ -1,6 +1,6 @@
 # CtoC: Testing Strategy
 
-How we test **this** project. The scenarios come from `docs/requirements.md` (50 stories, 150 Gherkin scenarios) and the matrix in [`traceability.md`](traceability.md). The rules to protect come from [`domain-model.md`](domain-model.md), [`api.md`](api.md) and the ADRs (mainly ADR-0007).
+How we test **this** project. The scenarios come from `docs/requirements.md` (51 stories, 153 Gherkin scenarios) and the matrix in [`traceability.md`](traceability.md). The rules to protect come from [`domain-model.md`](domain-model.md), [`api.md`](api.md) and the ADRs (mainly ADR-0007).
 
 ## 1. Test pyramid
 
