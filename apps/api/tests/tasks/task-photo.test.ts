@@ -5,7 +5,7 @@ import { api } from '../helpers/app';
 import { prisma, resetDb } from '../helpers/db';
 import { createLoggedInUser } from '../helpers/factories';
 
-/** The optional photo of a task (api.md §4.4a): uploaded first, attached by `photoFileId`, shown only to moderators. */
+/** The optional photo of a task (api.md §4.4a, §4.13): uploaded first, attached by `photoFileId`, shown to moderators and, once published, on the details page. */
 
 const ORIGIN = 'http://localhost:5173';
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]);
@@ -117,8 +117,8 @@ describe('POST /api/tasks with photoFileId', () => {
   });
 });
 
-describe('the photo is for moderators only', () => {
-  it('a moderator and the uploader download it; a student, another customer and the feed do not get it', async () => {
+describe('who may download the photo', () => {
+  it('the uploader and a moderator always; a student only once the task is published and open; another customer never', async () => {
     const customer = await createLoggedInUser('customer');
     const moderator = await createLoggedInUser('moderator');
     const student = await createLoggedInUser('student');
@@ -126,6 +126,7 @@ describe('the photo is for moderators only', () => {
     const photo = (await upload(customer.cookie, jpeg)).body.photo.id as string;
     const task = (await create(customer.cookie, taskBody({ photoFileId: photo }))).body.task;
 
+    // Waiting for moderation: only the uploader and moderators.
     expect((await download(moderator.cookie, photo)).status).toBe(200);
     expect((await download(customer.cookie, photo)).status).toBe(200);
     for (const other of [student, stranger]) {
@@ -133,13 +134,104 @@ describe('the photo is for moderators only', () => {
       expect([res.status, res.body.error.code]).toEqual([403, 'FILE_FORBIDDEN']);
     }
 
+    // Published: a student who can open the task may see its photo; another customer still may not.
     await api().post(`/api/mod/tasks/${task.id}/publish`).set('Cookie', moderator.cookie).set('Origin', ORIGIN);
-    await prisma.user.update({ where: { id: student.user.id }, data: { studentVerifiedAt: new Date() } });
-    const feed = await api().get('/api/tasks').set('Cookie', student.cookie);
-    expect(JSON.stringify(feed.body)).not.toContain(photo);
-    expect((await download(student.cookie, photo)).status).toBe(403);
+    const asStudent = await download(student.cookie, photo);
+    expect(asStudent.status).toBe(200);
+    expect(asStudent.headers['content-disposition']).toMatch(/attachment/);
+    expect((await download(stranger.cookie, photo)).status).toBe(403);
   });
 
+  it('the student loses access when the task leaves the feed: rejected, assigned, expired or cancelled', async () => {
+    const customer = await createLoggedInUser('customer');
+    const moderator = await createLoggedInUser('moderator');
+    const student = await createLoggedInUser('student');
+    const other = await createLoggedInUser('student');
+    const photo = (await upload(customer.cookie, jpeg)).body.photo.id as string;
+    const taskId = (await create(customer.cookie, taskBody({ photoFileId: photo }))).body.task.id as string;
+    await api().post(`/api/mod/tasks/${taskId}/publish`).set('Cookie', moderator.cookie).set('Origin', ORIGIN);
+    expect((await download(student.cookie, photo)).status).toBe(200);
+
+    for (const change of [
+      { status: 'in_progress', executorId: other.user.id }, // assigned
+      { status: 'published', executorId: null, deadlineAt: new Date(Date.now() - 1000) }, // expired
+      { status: 'cancelled', executorId: null, deadlineAt: new Date(Date.now() + 86_400_000) },
+      { status: 'rejected' },
+    ]) {
+      await prisma.task.update({ where: { id: taskId }, data: change });
+      const res = await download(student.cookie, photo);
+      expect([res.status, res.body.error.code]).toEqual([403, 'FILE_FORBIDDEN']);
+    }
+  });
+
+  it('a student with an unconfirmed email never gets it', async () => {
+    const customer = await createLoggedInUser('customer');
+    const moderator = await createLoggedInUser('moderator');
+    const unconfirmed = await createLoggedInUser('student', { emailConfirmedAt: null });
+    const photo = (await upload(customer.cookie, jpeg)).body.photo.id as string;
+    const taskId = (await create(customer.cookie, taskBody({ photoFileId: photo }))).body.task.id as string;
+    await api().post(`/api/mod/tasks/${taskId}/publish`).set('Cookie', moderator.cookie).set('Origin', ORIGIN);
+
+    expect((await download(unconfirmed.cookie, photo)).status).toBe(403);
+  });
+});
+
+describe('the photo on the student pages (api.md §4.13)', () => {
+  async function publishedTask(withPhoto: boolean) {
+    const customer = await createLoggedInUser('customer');
+    const moderator = await createLoggedInUser('moderator');
+    const photo = withPhoto ? ((await upload(customer.cookie, png, 'logo.png')).body.photo.id as string) : undefined;
+    const taskId = (await create(customer.cookie, taskBody(photo ? { photoFileId: photo } : {}))).body.task.id as string;
+    await api().post(`/api/mod/tasks/${taskId}/publish`).set('Cookie', moderator.cookie).set('Origin', ORIGIN);
+    return { taskId, photo };
+  }
+
+  it('the details of a published task carry the photo (id, type, size) and nothing else about the file', async () => {
+    const student = await createLoggedInUser('student');
+    const { taskId, photo } = await publishedTask(true);
+
+    const res = await api().get(`/api/tasks/${taskId}`).set('Cookie', student.cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.task.photo).toEqual({ id: photo, mime: 'image/png', sizeBytes: png.length });
+    expect(JSON.stringify(res.body)).not.toMatch(/storage|sha256|originalName/i);
+  });
+
+  it('the details of a task without a photo say photo: null', async () => {
+    const student = await createLoggedInUser('student');
+    const { taskId } = await publishedTask(false);
+
+    const res = await api().get(`/api/tasks/${taskId}`).set('Cookie', student.cookie);
+
+    expect(res.body.task.photo).toBeNull();
+  });
+
+  it('the feed previews never carry a photo, with or without one', async () => {
+    const student = await createLoggedInUser('student');
+    const withPhoto = await publishedTask(true);
+    await publishedTask(false);
+
+    const res = await api().get('/api/tasks').set('Cookie', student.cookie);
+
+    expect(res.body.tasks).toHaveLength(2);
+    for (const card of res.body.tasks) expect(card).not.toHaveProperty('photo');
+    expect(JSON.stringify(res.body)).not.toContain(withPhoto.photo!);
+  });
+
+  it('the executor view of an assigned task and my/work have no photo', async () => {
+    const student = await createLoggedInUser('student', { studentVerifiedAt: new Date() });
+    const { taskId } = await publishedTask(true);
+    await prisma.task.update({ where: { id: taskId }, data: { status: 'in_progress', executorId: student.user.id, assignedAt: new Date() } });
+
+    const details = await api().get(`/api/tasks/${taskId}`).set('Cookie', student.cookie);
+    const work = await api().get('/api/me/work').set('Cookie', student.cookie);
+
+    expect(details.body.task).not.toHaveProperty('photo');
+    for (const card of work.body.tasks) expect(card).not.toHaveProperty('photo');
+  });
+});
+
+describe('the photo for moderators', () => {
   it('the moderator queue lists the photo (id, type, size) or null', async () => {
     const customer = await createLoggedInUser('customer');
     const moderator = await createLoggedInUser('moderator');

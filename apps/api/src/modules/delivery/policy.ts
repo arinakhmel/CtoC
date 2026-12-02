@@ -4,7 +4,7 @@ import { ApiError } from '../../errors';
 
 /** `File.kind` of a document a student sent for verification. Typed with `FileKind` of @ctoc/shared, so a renamed kind fails to compile. */
 const STUDENT_DOCUMENT: FileKind = 'student_document';
-/** `File.kind` of the optional photo of a task: its uploader and a moderator download it (api.md §4.4a). */
+/** `File.kind` of the optional photo of a task: its uploader, a moderator, and a student who can open the published task download it (api.md §4.4a). */
 const TASK_PHOTO: FileKind = 'task_photo';
 
 /** Access "Ex" of api.md (INV-14): only the executor of the task works with its result. An existing task of someone else is 403. */
@@ -32,8 +32,15 @@ export function assertCanReadResult(task: { customerId: string; executorId: stri
  * task downloads it too, but only once its version was sent for review (US-31): a file of a draft is still the executor's alone.
  * A moderator downloads only a student document (US-39, OQ-43 a: least privilege, ADR-0006); a result file is never theirs.
  */
-export function assertCanDownload(file: { ownerId: string; kind: string }, user: User, isFileOfOwnedTaskUnderReview: boolean): void {
+export function assertCanDownload(
+  file: { ownerId: string; kind: string },
+  user: User,
+  isFileOfOwnedTaskUnderReview: boolean,
+  isPhotoOfOpenTask = false,
+): void {
   if (file.ownerId === user.id || isFileOfOwnedTaskUnderReview) return;
+  // A student who can open the published task (the feed rule) may see its photo, and only that (api.md §4.4a).
+  if (isPhotoOfOpenTask && user.role === 'student' && user.emailConfirmedAt !== null && file.kind === TASK_PHOTO) return;
   if (user.role === 'moderator' && (file.kind === STUDENT_DOCUMENT || file.kind === TASK_PHOTO)) return;
   throw new ApiError('FILE_FORBIDDEN');
 }

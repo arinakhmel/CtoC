@@ -8,7 +8,7 @@ import { createExperienceRecord } from '../experience/service';
 import { notifyResultAccepted, notifyResultReturned, notifyResultSubmitted } from '../notifications/service';
 import { payoutSplitOf } from '../payments/domain';
 import { releaseEscrow } from '../payments/service';
-import { getTaskForDelivery, lockTaskForDelivery, moveTaskToDone, moveTaskToReview, moveTaskToRevision } from '../tasks/service';
+import { getTaskForDelivery, isTaskPhotoOpenToStudents, lockTaskForDelivery, moveTaskToDone, moveTaskToReview, moveTaskToRevision } from '../tasks/service';
 import { claimedMime, hasRoomForAnotherFile, looksExecutable, takesFiles } from './domain';
 import { assertCanDownload, assertCanReadResult, assertIsExecutor, assertIsTaskOwner } from './policy';
 import {
@@ -248,7 +248,8 @@ export async function acceptResult(user: User, taskId: string) {
 export async function downloadFile(user: User, fileId: string) {
   const file = await findFileForDownload(fileId);
   if (!file) throw new ApiError('NOT_FOUND');
-  assertCanDownload(file, user, file.ownerId === user.id ? false : await isFileOfOwnedTaskUnderReview(fileId, user.id));
+  const photoOfOpenTask = file.kind === 'task_photo' && user.role === 'student' ? await isTaskPhotoOpenToStudents(fileId) : false;
+  assertCanDownload(file, user, file.ownerId === user.id ? false : await isFileOfOwnedTaskUnderReview(fileId, user.id), photoOfOpenTask);
   const bytes = await getFileStorage()
     .get(file.storageKey)
     .catch(() => {

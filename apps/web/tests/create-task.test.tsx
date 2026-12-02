@@ -145,7 +145,7 @@ describe('/c/tasks/new: the optional photo', () => {
 
     expect(await screen.findByText('Завдання надіслано на модерацію.')).toBeInTheDocument();
     expect(posts().map(([url]) => url)).toEqual(['/api/tasks']);
-    expect(screen.getByText(/Фото побачать лише модератори/)).toBeInTheDocument();
+    expect(screen.getByText(/Фото побачать модератори та студенти/)).toBeInTheDocument();
   });
 
   it('a PDF is refused in the form with a JPG/PNG message and nothing is sent', async () => {

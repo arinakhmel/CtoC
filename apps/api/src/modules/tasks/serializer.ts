@@ -24,6 +24,15 @@ export const serializeFeedTask = (task: FeedTaskRow) => {
   };
 };
 
+/**
+ * api.md §4.13. The details page of a student: the feed fields plus the optional photo (id, type, size, or null). Only this view has it:
+ * the feed cards (§4.12) and the executor's lists never do. The bytes are downloaded with `GET /api/files/:fileId`.
+ */
+export const serializeDetailsTask = (task: FeedTaskRow & { photoFile: { id: string; mime: string; sizeBytes: number } | null }) => ({
+  ...serializeFeedTask(task),
+  photo: task.photoFile ? { id: task.photoFile.id, mime: task.photoFile.mime, sizeBytes: task.photoFile.sizeBytes } : null,
+});
+
 /** api.md §4.4. The customer's own view of a task they just created. */
 export const serializeOwnTask = (task: Pick<Task, 'id' | 'title' | 'description' | 'priceKopecks' | 'deadlineAt' | 'status' | 'createdAt'>) => ({
   id: task.id,

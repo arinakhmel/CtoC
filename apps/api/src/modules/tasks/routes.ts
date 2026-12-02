@@ -4,7 +4,7 @@ import { requireUser } from '../../http/auth';
 import { receiveFile } from '../../http/upload';
 import { parsedQuery, validateBody, validateQuery } from '../../http/validate';
 import { assertCanCreateTask, assertCanListMyTasks, assertCanListMyWork, assertCanReadFeed } from './policy';
-import { serializeFeedTask, serializeMyTask, serializeOwnTask, serializeWorkTask } from './serializer';
+import { serializeDetailsTask, serializeFeedTask, serializeMyTask, serializeOwnTask, serializeWorkTask } from './serializer';
 import { createTask, getFeed, getMyTasks, getMyWork, getTaskDetails, uploadTaskPhoto } from './service';
 
 /** The access check as a step of its own, so it runs before the query is validated (403 before 400). */
@@ -40,7 +40,7 @@ export function tasksRouter(): Router {
 
   router.get('/tasks/:id', requireUser, requireFeedAccess, async (req, res) => {
     const { task, asExecutor } = await getTaskDetails(req.user!, String(req.params.id));
-    res.json({ task: asExecutor ? serializeWorkTask(task) : serializeFeedTask(task) });
+    res.json({ task: asExecutor ? serializeWorkTask(task) : serializeDetailsTask(task) });
   });
 
   router.get('/me/work', requireUser, requireWorkAccess, async (req, res) => {

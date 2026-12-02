@@ -105,7 +105,7 @@ Primary key: `(user_id, skill_id)`.
 |---|---|---|
 | id | TEXT | PK |
 | owner_id | TEXT | FK users |
-| kind | TEXT | CHECK IN (`student_document`,`result`,`task_photo`). A `task_photo` is the optional photo of a task (api.md §4.4a): JPG or PNG by content, owned by the customer, shown only to the owner and moderators. |
+| kind | TEXT | CHECK IN (`student_document`,`result`,`task_photo`). A `task_photo` is the optional photo of a task (api.md §4.4a): JPG or PNG by content, owned by the customer, shown to the owner, to moderators and, on the details page, to students who can open the published task. |
 | storage_key | TEXT | NOT NULL, UNIQUE |
 | original_name | TEXT | NOT NULL |
 | mime | TEXT | NOT NULL. A student document: detected by content (JPEG, PNG, PDF). A result file (US-27): the type the browser claimed, kept only to show it, because results may be any type; its content is checked only to refuse executables (OQ-35). Never used as the type of a download. |

@@ -213,7 +213,7 @@ export function TaskForm() {
             setSent(false);
           }}
         />
-        <span id="photo-hint">JPG або PNG, до 10 МБ. Фото побачать лише модератори.</span>
+        <span id="photo-hint">JPG або PNG, до 10 МБ. Фото побачать модератори та студенти на сторінці опублікованого завдання.</span>
         <span id="photo-error" role="alert">
           {photoError}
         </span>

@@ -93,7 +93,7 @@ The contract between `apps/web` and `apps/api`. The style is decided in ADR-0005
 | POST | `/api/tasks/:id/result/submit` | US-28, US-48, US-29, US-32/S1 | Ex | 200 (body: §4.14) | 401 `AUTH_REQUIRED` · 403 `NOT_EXECUTOR` · 404 `NOT_FOUND` · 409 `NO_RESULT_FILES`, `ALREADY_IN_REVIEW`, `INVALID_TRANSITION` |
 | POST | `/api/tasks/:id/accept` | US-31, US-30, US-34, US-37 | Own | 200 (body: §4.2) | 401 `AUTH_REQUIRED` · 403 `NOT_TASK_OWNER`, `ORIGIN_MISMATCH` · 404 `NOT_FOUND` · 409 `TASK_ALREADY_DONE`, `TASK_NOT_IN_REVIEW` · 500 `INTERNAL_ERROR` (a broken invariant, nothing changes) |
 | POST | `/api/tasks/:id/return` | US-32, US-33, US-48/S3 | Own | 200 (body: §4.2a) | 400 `COMMENT_REQUIRED`, `COMMENT_TOO_LONG`, `VALIDATION_FAILED` (a comment that is not a string) · 401 `AUTH_REQUIRED` · 403 `NOT_TASK_OWNER`, `ORIGIN_MISMATCH` · 404 `NOT_FOUND` · 409 `TASK_ALREADY_DONE`, `TASK_NOT_IN_REVIEW` · 500 `INTERNAL_ERROR` (a broken invariant, nothing changes) |
-| GET | `/api/files/:fileId` | US-27, US-31, US-39 | File owner · Own (US-31: files of a version that is not a draft) · M (US-39: only files of kind `student_document`, OQ-43 a; and `task_photo`, §4.4a) | 200, `attachment` (body: §4.14) | 401 `AUTH_REQUIRED` · 403 `FILE_FORBIDDEN` · 404 `NOT_FOUND` |
+| GET | `/api/files/:fileId` | US-27, US-31, US-39 | File owner · Own (US-31: files of a version that is not a draft) · M (US-39: only files of kind `student_document`, OQ-43 a; and `task_photo`, §4.4a) · S- (only a `task_photo` of a published task the student can open, §4.4a) | 200, `attachment` (body: §4.14) | 401 `AUTH_REQUIRED` · 403 `FILE_FORBIDDEN` · 404 `NOT_FOUND` |
 
 ### Chat and notifications
 
@@ -558,7 +558,8 @@ Step one of an optional photo; the task itself stays a JSON request (§4.4). `mu
 
 - A `File` row of kind `task_photo` is created, owned by the customer. No storage key and no hash leave the server.
 - A photo that no task uses stays as an unused file (the customer left the form). Cleaning such files is not built.
-- **Who sees the photo.** The customer who uploaded it and moderators download it with `GET /api/files/:fileId` (§4.14); every other user gets 403 `FILE_FORBIDDEN`. It is **not** in the feed, in the task details of a student or in any other serializer; moderators get it in `GET /api/mod/tasks` (§4.14a) and in the Telegram post (§4.8a). Showing it to students is a later decision.
+- **Who sees the photo.** The customer who uploaded it and moderators download it with `GET /api/files/:fileId` (§4.14). A **student** may download it only while the task it belongs to is one that student can open on the details page: the feed rule (INV-06), that is published, without an executor and with a future deadline, and the student has a confirmed email. Once the task is assigned, expires, is cancelled or is rejected, the student gets 403 `FILE_FORBIDDEN` again. Every other user, and a student for a photo that is not on such a task, gets 403 `FILE_FORBIDDEN`.
+- **Where it is shown.** On the student's **details page only** (`GET /api/tasks/:id`, §4.13). It is never in a feed card (§4.12), in the executor's view or list (§4.13a), or in any other serializer; moderators get it in `GET /api/mod/tasks` (§4.14a) and in the Telegram post (§4.8a).
 
 Access is checked before the body (a student with a bad body gets 403, not 400). A valid request:
 
@@ -779,7 +780,7 @@ GET /api/tasks?limit=20&cursor=<id of the last task of the previous page>
 
 ### 4.13 `GET /api/tasks/:id` (details for a student, US-13)
 
-200: `{ "task": { "id", "title", "description", "priceKopecks", "commissionKopecks", "netKopecks", "deadlineAt", "publishedAt" } }`, the same fields as a feed card, with the same net price rules (§4.12, US-15). The price is the fixed amount set by the customer.
+200: `{ "task": { "id", "title", "description", "priceKopecks", "commissionKopecks", "netKopecks", "deadlineAt", "publishedAt", "photo" } }`, the same fields as a feed card plus `photo` (`{ "id", "mime", "sizeBytes" }` of the optional photo of §4.4a, or `null` when the customer attached none; the bytes come from `GET /api/files/:fileId`). The page shows the photo only when `photo` is not `null` and renders **nothing** otherwise: no heading, placeholder text or empty block. A feed card has no `photo` key. The price is shown with the same net price rules (§4.12, US-15). The price is the fixed amount set by the customer.
 
 - Access: the same as the feed (any student with a confirmed email), checked first: 401 `AUTH_REQUIRED`, 403 `ROLE_FORBIDDEN`, 403 `EMAIL_NOT_CONFIRMED`.
 - Visibility for a student is the feed rule (INV-06). A task that is pending, rejected, cancelled, taken or expired is 404 `NOT_FOUND`, so its existence is not leaked (US-14/S2).

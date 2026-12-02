@@ -31,7 +31,11 @@ const cardSelect = {
 
 /** US-13. One task as the student may open it: the same visibility as the feed (INV-06). Anything else is absent. */
 export const findOpenTask = (id: string, now: Date) =>
-  prisma.task.findFirst({ where: { id, ...feedWhere(now) }, select: cardSelect });
+  prisma.task.findFirst({ where: { id, ...feedWhere(now) }, select: { ...cardSelect, photoFile: { select: { id: true, mime: true, sizeBytes: true } } } });
+
+/** api.md §4.4a. Is this file the photo of a task a student can open right now (the feed rule, INV-06)? Only then a student may download it. */
+export const isPhotoOfOpenTask = async (fileId: string, now: Date): Promise<boolean> =>
+  (await prisma.task.count({ where: { photoFileId: fileId, ...feedWhere(now) } })) > 0;
 
 /**
  * US-18. Runs on the transaction client. A conditional write, not a read: it takes the SQLite write lock at the first

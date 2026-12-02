@@ -25,6 +25,7 @@ import {
   findUnusedTaskPhotoTx,
   insertTask,
   insertTaskPhotoFile,
+  isPhotoOfOpenTask,
   insertTaskAuditEvent,
   listTasksForModeration,
   publishTaskTx,
@@ -149,6 +150,8 @@ export const findTaskAwaitingModeration = async (id: string) => {
  * because an assigned task has left the feed. Everyone else gets the feed rule (INV-06). `getTask` stays feed-only,
  * so applying to a task (US-18) does not change.
  */
+export const isTaskPhotoOpenToStudents = (fileId: string) => isPhotoOfOpenTask(fileId, new Date());
+
 export async function getTaskDetails(user: User, id: string) {
   assertCanReadFeed(user);
   const own = await findTaskOfExecutor(id, user.id);

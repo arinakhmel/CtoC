@@ -4,28 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
 import { formatDeadline, formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
-import { useDecideTask, useTaskPhoto, useTaskQueue, type ModTask } from '../queries/tasks';
+import { TaskPhoto } from '../../tasks/components/TaskPhoto';
+import { useDecideTask, useTaskQueue, type ModTask } from '../queries/tasks';
 import { PageTitle } from '../../../ui/PageTitle';
 
 const messageFor = (code: string): string =>
   code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
 const codeOf = (error: unknown): string => (error instanceof ApiClientError ? error.code : 'UNKNOWN_ERROR');
-
-/** The photo the customer attached, shown to the moderator only. A photo that cannot be loaded says so instead of leaving a hole. */
-function TaskPhoto({ item }: { item: ModTask }) {
-  const photo = useTaskPhoto(item.photo);
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!photo.data) return;
-    const objectUrl = URL.createObjectURL(photo.data);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [photo.data]);
-
-  if (!item.photo) return <p>Фото: немає</p>;
-  if (photo.isError) return <p role="alert">Фото недоступне.</p>;
-  return url ? <img src={url} alt={`Фото до завдання «${item.title}»`} style={{ maxWidth: '100%', maxHeight: '24rem' }} /> : <p>Завантаження фото…</p>;
-}
 
 /** One task of the queue. «Відхилити» asks for the reason the customer will read. A past deadline is marked (OQ-43 d): the task would not reach the feed. */
 function TaskItem({ item, decide }: { item: ModTask; decide: ReturnType<typeof useDecideTask> }) {
@@ -53,7 +38,7 @@ function TaskItem({ item, decide }: { item: ModTask; decide: ReturnType<typeof u
         )}
       </p>
       <p>Замовник: {item.customer.displayName}</p>
-      <TaskPhoto item={item} />
+      {item.photo ? <TaskPhoto photo={item.photo} title={item.title} /> : <p>Фото: немає</p>}
 
       {!rejecting && (
         <p>

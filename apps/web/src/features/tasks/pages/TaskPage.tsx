@@ -6,6 +6,7 @@ import { ApplyButton } from '../../applications/components/ApplyButton';
 import { formatDeadline } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { PriceBlock } from '../components/PriceBlock';
+import { TaskPhoto } from '../components/TaskPhoto';
 import { useTask } from '../queries/task';
 import { PageTitle } from '../../../ui/PageTitle';
 
@@ -42,6 +43,8 @@ export function TaskPage({ page }: { page: PageConfig }) {
         <>
           <h2>{task.data.title}</h2>
           <p>{task.data.description}</p>
+          {/* No photo, no section: not even a heading or a placeholder (api.md §4.13). */}
+          {task.data.photo && <TaskPhoto photo={task.data.photo} title={task.data.title} />}
           <PriceBlock priceKopecks={task.data.priceKopecks} netKopecks={task.data.netKopecks} grossLabel="Фіксована ціна" />
           <p>
             Виконати до: <time dateTime={task.data.deadlineAt}>{formatDeadline(task.data.deadlineAt)}</time>
