@@ -4,6 +4,8 @@ import { ApiError } from '../../errors';
 
 /** `File.kind` of a document a student sent for verification. Typed with `FileKind` of @ctoc/shared, so a renamed kind fails to compile. */
 const STUDENT_DOCUMENT: FileKind = 'student_document';
+/** `File.kind` of the optional photo of a task: its uploader and a moderator download it (api.md §4.4a). */
+const TASK_PHOTO: FileKind = 'task_photo';
 
 /** Access "Ex" of api.md (INV-14): only the executor of the task works with its result. An existing task of someone else is 403. */
 export function assertIsExecutor(task: { executorId: string | null }, user: User): void {
@@ -32,6 +34,6 @@ export function assertCanReadResult(task: { customerId: string; executorId: stri
  */
 export function assertCanDownload(file: { ownerId: string; kind: string }, user: User, isFileOfOwnedTaskUnderReview: boolean): void {
   if (file.ownerId === user.id || isFileOfOwnedTaskUnderReview) return;
-  if (user.role === 'moderator' && file.kind === STUDENT_DOCUMENT) return;
+  if (user.role === 'moderator' && (file.kind === STUDENT_DOCUMENT || file.kind === TASK_PHOTO)) return;
   throw new ApiError('FILE_FORBIDDEN');
 }

@@ -19,6 +19,8 @@ export const LIMITS = {
   messageMax: 2000,
   commissionBp: { min: 0, max: 5000, default: 1000 },
   documentMaxBytes: 10 * 1024 * 1024,
+  /** The optional photo of a task (api.md §4.4a): JPG or PNG, at most this many bytes. */
+  taskPhotoMaxBytes: 10 * 1024 * 1024,
   resultMaxBytes: 50 * 1024 * 1024,
   resultFilesMax: 10,
   cardNumberLength: 16,

@@ -146,6 +146,7 @@ Endpoints in `api.md` that **no story covers directly**. Each exists to support 
 | `GET/POST/DELETE /api/mod/university-domains` | Domain allow-list | A-17, US-06 |
 | `GET /api/dev/outbox` | Email links in local mode | ADR-0006 |
 | `GET /api/files/:fileId`, `GET /api/skills` | Support endpoints for US-08, US-27, US-31 and US-10 | |
+| `POST /api/me/task-photo`, and the task buttons of `POST /api/webhooks/telegram` | The optional photo of a task and moderation of new tasks in Telegram (code: `apps/api/src/modules/tasks/telegram-*.ts`; tests: `apps/api/tests/admin/telegram-tasks.test.ts`, `apps/api/tests/tasks/task-photo.test.ts`) | OQ-50, US-16, US-40 |
 
 Added to `api.md` after this analysis: `GET /api/me/work` (W-09) and the `INTERNAL_ERROR` 500 code (W-08).
 

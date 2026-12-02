@@ -62,3 +62,20 @@ function safeJson(text: string): unknown {
 
 export const apiPost = <T>(path: string, data: unknown) =>
   apiFetch<T>(path, { method: 'POST', body: JSON.stringify(data) });
+
+/** A binary GET with the session cookie, for a file the API serves only to authorized users (`GET /api/files/:id`). */
+export async function apiBlob(path: string, type: string): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`);
+  } catch {
+    throw new ApiClientError(0, 'NETWORK_ERROR', 'Network error');
+  }
+  if (!response.ok) {
+    const body: unknown = safeJson(await response.text());
+    if (isErrorBody(body)) throw new ApiClientError(response.status, body.error.code, body.error.message, body.error.details);
+    throw new ApiClientError(response.status, 'UNKNOWN_ERROR', response.statusText);
+  }
+  // The API always answers application/octet-stream (never sniffed), so the type of the image comes from the metadata.
+  return new Blob([await response.arrayBuffer()], { type });
+}

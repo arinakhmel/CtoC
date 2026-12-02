@@ -1,4 +1,4 @@
-import type { CreateTaskInput } from '@ctoc/shared';
+import type { CreateTaskInput, FileKind } from '@ctoc/shared';
 
 /**
  * US-16. The row of a new task. The status is fixed here and nowhere else (INV-05): a client cannot publish
@@ -11,7 +11,35 @@ export const newTaskData = (input: CreateTaskInput, customerId: string) => ({
   priceKopecks: input.priceKopecks,
   deadlineAt: new Date(input.deadlineAt),
   status: 'pending_moderation' as const,
+  photoFileId: input.photoFileId ?? null,
 });
+
+/** The photo of a task is a JPG or PNG, recognised by its first bytes, not by the name or the browser's claim (api.md §4.4a, ADR-0004). */
+export function detectPhotoMime(bytes: Buffer): 'image/jpeg' | 'image/png' | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  return null;
+}
+
+/** `File.kind` of a task photo. Typed with `FileKind`, so a renamed kind fails to compile. */
+export const TASK_PHOTO: FileKind = 'task_photo';
+
+/** The reason saved when a Telegram moderator rejects a task with the button that has no text field (api.md §4.8a). */
+export const TELEGRAM_TASK_REJECT_REASON = 'Відхилено модератором';
+
+/** callback_data of the task post: the action and the id of the task (api.md §4.8a). Anything else is not ours. */
+export type TaskAction = 'task_publish' | 'task_reject' | 'task_reject_why';
+export function parseTaskAction(data: string | undefined): { action: TaskAction; taskId: string } | null {
+  const match = /^(task_publish|task_reject|task_reject_why):([0-9a-fA-F-]{36})$/.exec(data ?? '');
+  return match ? { action: match[1] as TaskAction, taskId: match[2]! } : null;
+}
+
+/** The last line of the bot's reason prompt names the task and the post to close, so a reply needs no stored state. */
+export const reasonPromptMarker = (taskId: string, postMessageId: number) => `#task ${taskId} ${postMessageId}`;
+export function parseReasonPrompt(text: string | undefined): { taskId: string; postMessageId: number } | null {
+  const match = /#task ([0-9a-fA-F-]{36}) (\d+)\s*$/.exec(text ?? '');
+  return match ? { taskId: match[1]!, postMessageId: Number(match[2]) } : null;
+}
 
 /** domain-model.md §3.1 (A-08): the owner may cancel a task only before an executor is chosen, from these states. */
 export const CANCELLABLE_BY_OWNER = ['pending_moderation', 'published'] as const;

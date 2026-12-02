@@ -56,6 +56,7 @@ export const serializeMyTask = (task: MyTaskRow) => ({
 
 export type ModTaskRow = Pick<Task, 'id' | 'title' | 'description' | 'priceKopecks' | 'deadlineAt' | 'status' | 'moderationReason' | 'createdAt'> & {
   customer: { id: string; displayName: string };
+  photoFile: { id: string; mime: string; sizeBytes: number } | null;
 };
 
 /** api.md §4.14a. The moderator's view: the customer by name and id, never the email; the reason of a rejection. */
@@ -68,5 +69,6 @@ export const serializeModTask = (task: ModTaskRow) => ({
   customer: { id: task.customer.id, displayName: task.customer.displayName },
   status: task.status,
   moderationReason: task.moderationReason,
+  photo: task.photoFile ? { id: task.photoFile.id, mime: task.photoFile.mime, sizeBytes: task.photoFile.sizeBytes } : null,
   createdAt: task.createdAt.toISOString(),
 });

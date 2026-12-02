@@ -6,6 +6,7 @@ import { prisma } from '../../platform/db';
 import { getFileStorage } from '../../platform/ports/file-storage';
 import { getMailer } from '../../platform/ports/mailer';
 import { answerCallback, editCaption, sendReviewRequest, telegramConfig } from '../../platform/telegram';
+import { handleTaskTelegramUpdate } from '../tasks/telegram-moderation';
 import { notifyVerificationApproved, notifyVerificationRejected } from '../notifications/service';
 import { detectDocumentMime, parseDecision, TELEGRAM_REJECT_REASON, VERIFICATION_APPROVED, VERIFICATION_REJECTED } from './domain';
 import { assertStudentWithConfirmedEmail } from './policy';
@@ -177,6 +178,7 @@ export async function decideByModerator(moderatorId: string, requestId: string, 
  * come after the commit and never fail the webhook, so Telegram does not retry a decision that is already saved.
  */
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {
+  if (await handleTaskTelegramUpdate(update)) return; // a task button, or the reason of a task rejection (api.md §4.8a)
   const config = telegramConfig();
   const click = update.callback_query;
   if (!config || !click?.message || String(click.message.chat.id) !== config.chatId) return; // not our group

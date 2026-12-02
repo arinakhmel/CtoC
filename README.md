@@ -156,7 +156,7 @@ pnpm dev
 **Telegram-група модераторів (необов'язково).** Якщо задані `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` і `TELEGRAM_WEBHOOK_SECRET`, документ студента (фото або PDF) надходить у групу з кнопками «✅ Approve» / «❌ Reject». Один раз зареєструйте webhook (підставте свої значення, токен не комітьте):
 
 ```bash
-curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook"   -d "url=<APP_URL>/api/webhooks/telegram"   -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"   -d 'allowed_updates=["callback_query"]'
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook"   -d "url=<APP_URL>/api/webhooks/telegram"   -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"   -d 'allowed_updates=["callback_query","message"]'
 ```
 
 Бот має бути в групі. Без секретного заголовка webhook відповідає 404. Документи студентів зберігає Telegram, тому студентів треба про це попередити.

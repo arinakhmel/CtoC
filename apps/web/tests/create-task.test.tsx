@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestRouter, providerFuture } from '../src/app/router';
@@ -112,5 +113,83 @@ describe('/c/tasks/new (US-16)', () => {
     submit();
 
     expect(await screen.findByRole('link', { name: 'Підтвердити пошту' })).toHaveAttribute('href', '/confirm-email');
+  });
+});
+
+describe('/c/tasks/new: the optional photo', () => {
+  const photoFile = (name = 'logo.png', type = 'image/png', bytes = 100) => new File([new Uint8Array(bytes)], name, { type });
+  const photoUpload = (init?: RequestInit) => (init?.method === 'POST' ? true : false);
+
+  it('US-16 sc.1 a photo is uploaded first and only its id goes with the task', async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/me/task-photo' && photoUpload(init)) return json({ photo: { id: 'p1' } }, 201);
+      return init?.method === 'POST' ? json({ task: { id: 't1', status: 'pending_moderation' } }, 201) : json({ status: 'ok' });
+    });
+    open();
+    fillValid();
+    await userEvent.upload(screen.getByLabelText('Фото (необов’язково)'), photoFile());
+    submit();
+
+    expect(await screen.findByText('Завдання надіслано на модерацію.')).toBeInTheDocument();
+    const [first, second] = posts();
+    expect(first![0]).toBe('/api/me/task-photo');
+    expect(((first![1] as RequestInit).body as FormData).get('file')).toBeInstanceOf(File);
+    expect(second![0]).toBe('/api/tasks');
+    expect(JSON.parse((second![1] as RequestInit).body as string).photoFileId).toBe('p1');
+  });
+
+  it('US-16 sc.1 without a photo no upload happens and the request has no photoFileId', async () => {
+    open();
+    fillValid();
+    submit();
+
+    expect(await screen.findByText('Завдання надіслано на модерацію.')).toBeInTheDocument();
+    expect(posts().map(([url]) => url)).toEqual(['/api/tasks']);
+    expect(screen.getByText(/Фото побачать лише модератори/)).toBeInTheDocument();
+  });
+
+  it('a PDF is refused in the form with a JPG/PNG message and nothing is sent', async () => {
+    open();
+    fillValid();
+    await userEvent.upload(screen.getByLabelText('Фото (необов’язково)'), photoFile('doc.pdf', 'application/pdf'), { applyAccept: false });
+    submit();
+
+    expect(await screen.findByText('Дозволено лише зображення JPG або PNG')).toBeInTheDocument();
+    expect(screen.getByLabelText('Фото (необов’язково)')).toHaveAttribute('aria-invalid', 'true');
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('a server refusal of the photo is shown at the photo field and no task is created', async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === '/api/me/task-photo' && photoUpload(init) ? json({ error: { code: 'FILE_TYPE_NOT_ALLOWED', message: 'x' } }, 400) : json({ status: 'ok' }),
+    );
+    open();
+    fillValid();
+    await userEvent.upload(screen.getByLabelText('Фото (необов’язково)'), photoFile());
+    submit();
+
+    expect(await screen.findByText('Дозволено лише зображення JPG або PNG')).toBeInTheDocument();
+    expect(posts().map(([url]) => url)).toEqual(['/api/me/task-photo']);
+  });
+
+  it('a retry after a failed create does not upload the same photo again', async () => {
+    let creates = 0;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/me/task-photo') return json({ photo: { id: 'p1' } }, 201);
+      if (url === '/api/tasks' && photoUpload(init)) {
+        creates += 1;
+        return creates === 1 ? json({ error: { code: 'INTERNAL_ERROR', message: 'x' } }, 500) : json({ task: { id: 't1', status: 'pending_moderation' } }, 201);
+      }
+      return json({ status: 'ok' });
+    });
+    open();
+    fillValid();
+    await userEvent.upload(screen.getByLabelText('Фото (необов’язково)'), photoFile());
+    submit();
+    await waitFor(() => expect(creates).toBe(1));
+    submit();
+
+    expect(await screen.findByText('Завдання надіслано на модерацію.')).toBeInTheDocument();
+    expect(posts().filter(([url]) => url === '/api/me/task-photo')).toHaveLength(1);
   });
 });

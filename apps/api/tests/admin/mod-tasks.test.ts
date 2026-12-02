@@ -196,7 +196,7 @@ describe('US-40 the queue', () => {
     expect(res.status).toBe(200);
     expect(res.body.items.map((i: { id: string }) => i.id)).toEqual([older.id, newer.id]);
     expect(Object.keys(res.body.items[0]).sort()).toEqual(
-      ['createdAt', 'customer', 'deadlineAt', 'description', 'id', 'moderationReason', 'priceKopecks', 'status', 'title'],
+      ['createdAt', 'customer', 'deadlineAt', 'description', 'id', 'moderationReason', 'photo', 'priceKopecks', 'status', 'title'],
     );
     expect(res.body.items[0].customer).toEqual({ id: customer.user.id, displayName: customer.user.displayName });
     expect((await queue(moderator.cookie, 'rejected')).body.items).toHaveLength(1);

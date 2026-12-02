@@ -21,6 +21,13 @@ export function checkDocumentUpload(file: UploadInfo): ErrorCode | null {
   return null;
 }
 
+/** The optional photo of a task: JPG or PNG only (a PDF is not a photo), at most 10 MB (api.md §4.4a). */
+export function checkTaskPhotoUpload(file: UploadInfo): ErrorCode | null {
+  if (file.mime !== 'image/jpeg' && file.mime !== 'image/png') return 'FILE_TYPE_NOT_ALLOWED';
+  if (file.sizeBytes > LIMITS.taskPhotoMaxBytes) return 'FILE_TOO_LARGE';
+  return null;
+}
+
 /** Result file: executables are blocked, at most 50 MB (US-27/S2, S3). */
 export function checkResultUpload(file: UploadInfo): ErrorCode | null {
   if (BLOCKED_RESULT_EXTENSIONS.has(extensionOf(file.fileName))) return 'FILE_TYPE_NOT_ALLOWED';

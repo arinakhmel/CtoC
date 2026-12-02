@@ -1,9 +1,11 @@
-import { isResultEditable, LIMITS, splitPrice, type CreateTaskInput, type FeedQuery, type ModTaskStatus } from '@ctoc/shared';
-import type { Prisma, User } from '@prisma/client';
+import { createHash, randomUUID } from 'node:crypto';
+import { checkTaskPhotoUpload, isResultEditable, LIMITS, splitPrice, type CreateTaskInput, type FeedQuery, type ModTaskStatus } from '@ctoc/shared';
+import { Prisma, type User } from '@prisma/client';
 import { ApiError } from '../../errors';
 import { notifyTaskPublished, notifyTaskRejected } from '../notifications/service';
 import { prisma } from '../../platform/db';
-import { acceptRefusal, assignRefusal, chatStateOf, deleteRefusal, newTaskData, resultRefusal, returnRefusal, REVISION, submitRefusal } from './domain';
+import { getFileStorage } from '../../platform/ports/file-storage';
+import { acceptRefusal, assignRefusal, chatStateOf, deleteRefusal, detectPhotoMime, newTaskData, resultRefusal, returnRefusal, REVISION, submitRefusal } from './domain';
 import { assertCanCreateTask, assertCanDeleteTask, assertCanListMyTasks, assertCanListMyWork, assertCanReadFeed, assertTaskOwner } from './policy';
 import {
   assignTaskTx,
@@ -20,7 +22,9 @@ import {
   findTaskOfExecutor,
   findTaskState,
   findModTaskTx,
+  findUnusedTaskPhotoTx,
   insertTask,
+  insertTaskPhotoFile,
   insertTaskAuditEvent,
   listTasksForModeration,
   publishTaskTx,
@@ -36,6 +40,7 @@ import {
   lockOpenTask,
   listDoneTasksOfExecutor,
 } from './repo';
+import { sendTaskToModerators } from './telegram-post';
 
 /**
  * US-13. The details of one task, with the fixed price set by the customer. A task that is not in the feed
@@ -85,8 +90,59 @@ export async function getFeed(user: User, query: FeedQuery) {
 /** US-16. `input` is already validated by `validateBody`. The task always starts in `pending_moderation`. */
 export async function createTask(user: User, input: CreateTaskInput) {
   assertCanCreateTask(user);
-  return prisma.$transaction((tx) => insertTask(tx, newTaskData(input, user.id)));
+  const badPhoto = () => new ApiError('VALIDATION_FAILED', { details: [{ field: 'photoFileId', code: 'VALIDATION_FAILED' }] });
+  const task = await prisma.$transaction(async (tx) => {
+    // The photo must be the caller's own, of the right kind and not on another task: otherwise a task could show someone else's file.
+    if (input.photoFileId && !(await findUnusedTaskPhotoTx(tx, input.photoFileId, user.id))) throw badPhoto();
+    try {
+      return await insertTask(tx, newTaskData(input, user.id));
+    } catch (error) {
+      // Two tasks racing for one photo: the unique index on tasks.photo_file_id lets only one through (ADR-0007).
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw badPhoto();
+      throw error;
+    }
+  });
+  await sendTaskToModerators(task.id); // after the commit; a failed send is logged and never fails the creation
+  return task;
 }
+
+export interface UploadedPhoto {
+  bytes: Buffer;
+  originalName: string;
+}
+
+/**
+ * api.md §4.4a. Step one of an optional photo: the type is read from the bytes (JPG or PNG), the file is stored, and the File row of
+ * kind `task_photo` is created. The photo is attached by `POST /api/tasks` with `photoFileId`. File I/O stays outside any transaction.
+ */
+export async function uploadTaskPhoto(user: User, upload: UploadedPhoto) {
+  assertCanCreateTask(user);
+  const mime = detectPhotoMime(upload.bytes);
+  const rejected = checkTaskPhotoUpload({ mime: mime ?? 'application/octet-stream', sizeBytes: upload.bytes.length, fileName: upload.originalName });
+  if (rejected) throw new ApiError(rejected, { details: [{ field: 'file', code: rejected }] });
+  const storageKey = randomUUID();
+  const storage = getFileStorage();
+  await storage.put(storageKey, upload.bytes);
+  try {
+    return await insertTaskPhotoFile({
+      ownerId: user.id,
+      storageKey,
+      originalName: upload.originalName,
+      mime: mime!,
+      sizeBytes: upload.bytes.length,
+      sha256: createHash('sha256').update(upload.bytes).digest('hex'),
+    });
+  } catch (error) {
+    await storage.delete(storageKey).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** A task that is still waiting for a decision, for the Telegram prompt of a custom reason. `null` when it is decided or unknown. */
+export const findTaskAwaitingModeration = async (id: string) => {
+  const task = await prisma.$transaction((tx) => findModTaskTx(tx, id));
+  return task && task.status === 'pending_moderation' ? task : null;
+};
 
 /**
  * US-22 sc.1. The details of a task for a student: the executor of the task reads it in any state, with its status,
@@ -283,8 +339,10 @@ async function commissionBpInForce(tx: Prisma.TransactionClient): Promise<number
  * then ONE conditional write `pending_moderation` → `published` with the snapshot (commission, net, rate) and `publishedAt`. A count of 0
  * is a repeat, a race, or a task the owner already cancelled: 409 `ALREADY_DECIDED`, an unknown id is 404. The audit event and the
  * notification to the customer are in the same transaction, so «опубліковано» is true when it is read.
+ * `moderatorId` is empty for a decision made in Telegram, where the moderator has no account: `audit` then names who decided
+ * (api.md §4.8a). The event stays traceable to the customer through the task: `entityId` is the task, `Task.customerId` the account.
  */
-export async function publishTask(moderatorId: string, id: string) {
+export async function publishTask(moderatorId: string | null, id: string, audit: Record<string, unknown> = {}) {
   return prisma.$transaction(async (tx) => {
     const task = await findModTaskTx(tx, id);
     if (!task) throw new ApiError('NOT_FOUND');
@@ -292,20 +350,20 @@ export async function publishTask(moderatorId: string, id: string) {
     const split = splitPrice(task.priceKopecks, commissionBp);
     const changed = await publishTaskTx(tx, id, { commissionBp, commissionKopecks: split.commissionKopecks, netKopecks: split.netKopecks }, new Date());
     if (changed.count === 0) throw new ApiError('ALREADY_DECIDED');
-    await insertTaskAuditEvent(tx, { actorId: moderatorId, action: 'task.published', entityId: id, data: { commissionBp, ...split } });
+    await insertTaskAuditEvent(tx, { actorId: moderatorId, action: 'task.published', entityId: id, data: { ...audit, commissionBp, ...split } });
     await notifyTaskPublished(tx, task.customerId, { id, title: task.title });
     return (await findModTaskTx(tx, id))!;
   });
 }
 
 /** US-40 sc.2, US-49 sc.2. The same transaction shape: `pending_moderation` → `rejected` with the reason, an audit event, the notification with the reason. */
-export async function rejectTask(moderatorId: string, id: string, reason: string) {
+export async function rejectTask(moderatorId: string | null, id: string, reason: string, audit: Record<string, unknown> = {}) {
   return prisma.$transaction(async (tx) => {
     const task = await findModTaskTx(tx, id);
     if (!task) throw new ApiError('NOT_FOUND');
     const changed = await rejectTaskTx(tx, id, reason);
     if (changed.count === 0) throw new ApiError('ALREADY_DECIDED');
-    await insertTaskAuditEvent(tx, { actorId: moderatorId, action: 'task.rejected', entityId: id, data: { reason } });
+    await insertTaskAuditEvent(tx, { actorId: moderatorId, action: 'task.rejected', entityId: id, data: { ...audit, reason } });
     await notifyTaskRejected(tx, task.customerId, { id, title: task.title }, reason);
     return (await findModTaskTx(tx, id))!;
   });

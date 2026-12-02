@@ -80,7 +80,7 @@ export const LEDGER_ENTRY_KINDS = [
 export type LedgerEntryKind = (typeof LEDGER_ENTRY_KINDS)[number];
 export const ledgerEntryKindSchema = z.enum(LEDGER_ENTRY_KINDS);
 
-export const FILE_KINDS = ['student_document', 'result'] as const;
+export const FILE_KINDS = ['student_document', 'result', 'task_photo'] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
 export const EMAIL_TOKEN_PURPOSES = ['confirm_email', 'reset_password'] as const;

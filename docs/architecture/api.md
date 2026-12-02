@@ -67,7 +67,8 @@ The contract between `apps/web` and `apps/api`. The style is decided in ADR-0005
 |---|---|---|---|---|---|
 | GET | `/api/tasks` (feed) | US-12, US-13, US-14, US-15 | S- (any student with a confirmed email) | 200 (body: §4.12) | 400 `VALIDATION_FAILED` (bad `limit` or `cursor`) · 401 `AUTH_REQUIRED` · 403 `EMAIL_NOT_CONFIRMED`, `ROLE_FORBIDDEN` |
 | GET | `/api/tasks/:id` | US-13, US-15, US-22 | S- (published) · Ex (own assigned task) · Own · M | 200 (body: §4.13, executor: §4.13a) | 401 `AUTH_REQUIRED` · 403 `ROLE_FORBIDDEN`, `EMAIL_NOT_CONFIRMED` · 404 `NOT_FOUND` |
-| POST | `/api/tasks` | US-16, US-17, US-40/S3 | C (confirmed) | 201, always `pending_moderation` | 400 `VALIDATION_FAILED`, `TITLE_TOO_SHORT`, `PRICE_BELOW_MIN`, `PRICE_ABOVE_MAX`, `DEADLINE_IN_PAST` · 401 `AUTH_REQUIRED` · 403 `ROLE_FORBIDDEN`, `EMAIL_NOT_CONFIRMED` |
+| POST | `/api/me/task-photo` | US-16 (optional photo) | C (confirmed) | 201 (body: §4.4a) | 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`, `VALIDATION_FAILED` (no file) · 401 `AUTH_REQUIRED` · 403 `ROLE_FORBIDDEN`, `EMAIL_NOT_CONFIRMED` |
+| POST | `/api/tasks` | US-16, US-17, US-40/S3 | C (confirmed) | 201, always `pending_moderation` | 400 `VALIDATION_FAILED` (also a bad `photoFileId`), `TITLE_TOO_SHORT`, `PRICE_BELOW_MIN`, `PRICE_ABOVE_MAX`, `DEADLINE_IN_PAST` · 401 `AUTH_REQUIRED` · 403 `ROLE_FORBIDDEN`, `EMAIL_NOT_CONFIRMED` |
 | GET | `/api/my/tasks` | US-50 | C | 200 (body: §4.13b, each task with `applicationsCount`) | 401 `AUTH_REQUIRED` · 403 `ROLE_FORBIDDEN` |
 | DELETE | `/api/tasks/:id` | US-22/S2, US-50, A-08 | Own | 204 | 401 `AUTH_REQUIRED` · 403 `ROLE_FORBIDDEN`, `EMAIL_NOT_CONFIRMED`, `NOT_TASK_OWNER` · 404 `NOT_FOUND` · 409 `TASK_HAS_EXECUTOR`, `INVALID_TRANSITION` |
 
@@ -92,7 +93,7 @@ The contract between `apps/web` and `apps/api`. The style is decided in ADR-0005
 | POST | `/api/tasks/:id/result/submit` | US-28, US-48, US-29, US-32/S1 | Ex | 200 (body: §4.14) | 401 `AUTH_REQUIRED` · 403 `NOT_EXECUTOR` · 404 `NOT_FOUND` · 409 `NO_RESULT_FILES`, `ALREADY_IN_REVIEW`, `INVALID_TRANSITION` |
 | POST | `/api/tasks/:id/accept` | US-31, US-30, US-34, US-37 | Own | 200 (body: §4.2) | 401 `AUTH_REQUIRED` · 403 `NOT_TASK_OWNER`, `ORIGIN_MISMATCH` · 404 `NOT_FOUND` · 409 `TASK_ALREADY_DONE`, `TASK_NOT_IN_REVIEW` · 500 `INTERNAL_ERROR` (a broken invariant, nothing changes) |
 | POST | `/api/tasks/:id/return` | US-32, US-33, US-48/S3 | Own | 200 (body: §4.2a) | 400 `COMMENT_REQUIRED`, `COMMENT_TOO_LONG`, `VALIDATION_FAILED` (a comment that is not a string) · 401 `AUTH_REQUIRED` · 403 `NOT_TASK_OWNER`, `ORIGIN_MISMATCH` · 404 `NOT_FOUND` · 409 `TASK_ALREADY_DONE`, `TASK_NOT_IN_REVIEW` · 500 `INTERNAL_ERROR` (a broken invariant, nothing changes) |
-| GET | `/api/files/:fileId` | US-27, US-31, US-39 | File owner · Own (US-31: files of a version that is not a draft) · M (US-39: only files of kind `student_document`, OQ-43 a) | 200, `attachment` (body: §4.14) | 401 `AUTH_REQUIRED` · 403 `FILE_FORBIDDEN` · 404 `NOT_FOUND` |
+| GET | `/api/files/:fileId` | US-27, US-31, US-39 | File owner · Own (US-31: files of a version that is not a draft) · M (US-39: only files of kind `student_document`, OQ-43 a; and `task_photo`, §4.4a) | 200, `attachment` (body: §4.14) | 401 `AUTH_REQUIRED` · 403 `FILE_FORBIDDEN` · 404 `NOT_FOUND` |
 
 ### Chat and notifications
 
@@ -544,6 +545,21 @@ Content-Type: application/json
 
 The `status` field is stripped. A valid request always creates a task in `pending_moderation` (US-40/S3, INV-05).
 
+Optional field `photoFileId` (a UUID from §4.4a). Without it the task is created as before. It must name a file of kind `task_photo` that the caller uploaded, that is not deleted and that no other task uses; anything else (unknown, malformed, someone else's, another kind, already used) is 400 `VALIDATION_FAILED` with `details: [{ "field": "photoFileId", "code": "VALIDATION_FAILED" }]` and no task is created. The link is the unique column `tasks.photo_file_id`, so two requests racing for one photo give one task and one 400 (ADR-0007). After the commit the task is posted to the moderators' Telegram group (§4.8a); a failed send never fails the creation.
+
+### 4.4a `POST /api/me/task-photo` (the optional photo of a task)
+
+Step one of an optional photo; the task itself stays a JSON request (§4.4). `multipart/form-data` with one field `file`. Access: a customer with a confirmed email (401 `AUTH_REQUIRED`, 403 `ROLE_FORBIDDEN`, 403 `EMAIL_NOT_CONFIRMED`), checked before the file is received. Rules: **JPG or PNG only**, recognised by the first bytes, not by the name or the claimed type (a PDF, an executable renamed to `.jpg` or an empty file is 400 `FILE_TYPE_NOT_ALLOWED` / `VALIDATION_FAILED`); at most `LIMITS.taskPhotoMaxBytes` (10 MB), one byte more is 400 `FILE_TOO_LARGE`. The form says «Дозволено лише зображення JPG або PNG» for the first, because the dictionary text of the code mentions PDF.
+
+```json
+201 Created
+{ "photo": { "id": "f3a1…", "mime": "image/png", "sizeBytes": 482113 } }
+```
+
+- A `File` row of kind `task_photo` is created, owned by the customer. No storage key and no hash leave the server.
+- A photo that no task uses stays as an unused file (the customer left the form). Cleaning such files is not built.
+- **Who sees the photo.** The customer who uploaded it and moderators download it with `GET /api/files/:fileId` (§4.14); every other user gets 403 `FILE_FORBIDDEN`. It is **not** in the feed, in the task details of a student or in any other serializer; moderators get it in `GET /api/mod/tasks` (§4.14a) and in the Telegram post (§4.8a). Showing it to students is a later decision.
+
 Access is checked before the body (a student with a bad body gets 403, not 400). A valid request:
 
 ```json
@@ -647,7 +663,23 @@ Optional. Active only when `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `TELEGRA
 - **Approve:** that request becomes `approved` and `studentVerifiedAt` is set (INV-03), in one transaction with an audit event `verification.approved` (`{ via: "telegram", moderator }`). **Reject:** that request becomes `rejected` with the reason «Відхилено модератором»; no badge. `decidedBy` stays empty because a Telegram moderator has no account.
 - **Idempotent.** The decision is a conditional update of the `pending` request. A second click or a second moderator changes nothing and sends no second email.
 - **After the commit** (a failure here never undoes the decision and the answer stays 200, so Telegram does not retry): the caption is edited to `✅ Approved by @name` or `❌ Rejected by @name` and the buttons are removed, and the student gets an email through the `Mailer`.
-- Body: the Telegram `Update` (`telegramUpdateSchema` in `@ctoc/shared`). An update that is not a button click is acknowledged with 200 and ignored.
+- Body: the Telegram `Update` (`telegramUpdateSchema` in `@ctoc/shared`). An update that is not a button click, or a reply to the bot's reason prompt (below), is acknowledged with 200 and ignored. A message of an unexpected shape is never 400, so Telegram does not retry it.
+
+#### Task moderation in the same group (US-16, US-40)
+
+The same bot, group and webhook also carry task moderation. When a task is created (§4.4) and Telegram is configured, the task is posted **after the commit** to `TELEGRAM_CHAT_ID`: `sendPhoto` with the photo when the customer attached one (§4.4a), otherwise `sendMessage` (text only). The first line is **«Модерація завдання»**, so a moderator can tell it from a student document; then the title, the price in UAH, the deadline (UTC), the customer's name and platform id (never the email), the task id and the description. The description is shortened to fit Telegram (1024 characters for a photo caption, 4096 for a message); the full text is in the web queue. If the stored photo cannot be read the task is still sent as text. A failed send is logged and never fails the creation; the task then waits in the web queue (§4.14a).
+
+| Button | `callback_data` | Effect |
+|---|---|---|
+| ✅ Опублікувати | `task_publish:<taskId>` | `publishTask`: the same function as `POST /api/mod/tasks/:id/publish` |
+| ❌ Відхилити | `task_reject:<taskId>` | `rejectTask` with the default reason «Відхилено модератором» |
+| ✍️ Відхилити з причиною | `task_reject_why:<taskId>` | Decides nothing. The bot posts a prompt with `force_reply` and a last line `#task <taskId> <postMessageId>`. |
+
+- **One decision, two entrances.** Publish and reject call the same service functions as the web queue (§4.14a): one transaction, the conditional update `pending_moderation` → `published` | `rejected`, the audit event and the notification to the customer («Ваше завдання «Назва» опубліковано» / «… відхилено. Причина: …»). The first decision wins (INV-24): a click or a reply after a decision on the web, in Telegram, or after the owner cancelled the task changes nothing, sends no second notification and the bot answers «Вже вирішено». A decision on the web afterwards is 409 `ALREADY_DECIDED`.
+- **A reason is always saved.** The default button saves «Відхилено модератором». For a custom reason the moderator presses «Відхилити з причиною» and **replies to the bot's prompt** with the text (`moderationRejectSchema`: 1 to 500 characters after trimming). The reply is recognised by its `reply_to_message` (sent by a bot, in the configured chat, with the marker line), so no state is stored. An empty or too long reply decides nothing and the bot asks again. Any moderator of the group may answer the prompt; the task stays `pending_moderation` until someone does, and a prompt for a task that is already decided is answered «Вже вирішено». The customer receives the reason that was saved, in the same notification as for a web rejection.
+- **Audit.** The event `task.published` | `task.rejected` has `entity` `task`, `entityId` = the task id and **no `actorId`** (a Telegram moderator has no account), as for student documents. `dataJson` has `{ via: "telegram", moderator, telegramUserId }` (and the commission split or the reason). The customer's account is reached through the task (`Task.customerId`), so the record leads to the account if it must be blocked later.
+- **After the commit** the post is edited (the caption of a photo, the text of a message) to «✅ Опубліковано: @name» or «❌ Відхилено: @name» with the reason, and the buttons are removed; for a reply the buttons are removed from the post and the bot answers with the status. A failure here never undoes the decision and the answer stays 200.
+- **Operation.** The webhook must also receive messages: `allowed_updates=["callback_query","message"]` (README). With the bot's privacy mode on, Telegram still delivers replies to the bot's own messages.
 
 ### 4.8b `GET /api/mod/verifications` and `POST /api/mod/verifications/:id/approve` | `/reject` (US-39, web screens)
 
@@ -794,14 +826,16 @@ The moderator's queue of new tasks (`/mod/tasks`). Access: a moderator only (INV
 ```json
 { "items": [ { "id": "…", "title": "Логотип для кав’ярні", "description": "…", "priceKopecks": 100000,
                "deadlineAt": "2026-11-27T10:00:00.000Z", "customer": { "id": "…", "displayName": "Кав’ярня «Зерно»" },
-               "status": "pending_moderation", "moderationReason": null, "createdAt": "2026-11-20T10:00:00.000Z" } ] }
+               "status": "pending_moderation", "moderationReason": null,
+               "photo": { "id": "f3a1…", "mime": "image/png", "sizeBytes": 482113 }, "createdAt": "2026-11-20T10:00:00.000Z" } ] }
 ```
 
-The customer's email is never in it.
+The customer's email is never in it. `photo` is `null` when the customer attached none (§4.4a); the moderator downloads it with `GET /api/files/:fileId`.
 
 - `POST …/:id/publish` (empty body) and `POST …/:id/reject` `{ "reason": "…" }` (the shared `moderationRejectSchema`, 1 to 500 characters after trimming, 400 `REASON_REQUIRED` when empty or spaces only). Unknown id is 404 `NOT_FOUND`. The answer is `{ "task": { … } }` in the shape of a list item.
 - **Publish** is one transaction: the rate is read (`Setting commission_bp`, or `LIMITS.commissionBp.default` when there is no row; a stored value outside the integers `LIMITS.commissionBp.min`..`max` (0..5000) is never used: 500 `INTERNAL_ERROR`, logged, nothing is published, as OQ-39 a), the split is `splitPrice` (INV-08), and ONE conditional update `WHERE status = 'pending_moderation'` writes `status = published`, `commission_bp`, `commission_kopecks`, `net_kopecks`, `published_at`. An audit event `task.published` and a notification `task_published` (`{ taskId, taskTitle }`, text «Ваше завдання «Назва» опубліковано») to the customer are in the same transaction.
 - **Reject** is the same shape: the conditional update `pending_moderation` → `rejected` with `moderation_reason`, no snapshot, an audit event `task.rejected` and a notification `task_rejected` (`{ taskId, taskTitle, reason }`, text «Ваше завдання «Назва» відхилено. Причина: …»).
+- Telegram (§4.8a) runs the same two functions. The audit event of a web decision has the moderator as `actorId`; a Telegram decision has none and names the Telegram moderator in `dataJson`.
 - The first decision wins (INV-24): a repeat, two at once, or a task the owner cancelled in between is 409 `ALREADY_DECIDED` with no change. The unpublish of a `published` task (G-17) is not built in the MVP (OQ-43 c).
 
 ### 4.14 Result files of a task (US-27)
@@ -822,7 +856,7 @@ The first upload opens a version in `draft` (`version` = last + 1) and the next 
                            "sizeBytes": 482113, "createdAt": "2026-11-18T10:02:11Z" } ] } }
 ```
 
-`GET /api/files/:fileId` is always a download: `Content-Disposition: attachment` with the original name, `Content-Type: application/octet-stream` whatever the uploader claimed, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. The owner of the file (the executor who uploaded it) may download it. Since US-31 the customer who owns the task may too, but only a file of a version that is **not a draft** (sent for review, accepted or returned): a draft is still the executor's alone, so its file is 403 `FILE_FORBIDDEN` for the customer. An unknown or deleted file is 404, anyone else's file 403 `FILE_FORBIDDEN`. A moderator downloads only a file of kind `student_document` (US-39, OQ-43 a); any other file is 403 `FILE_FORBIDDEN`.
+`GET /api/files/:fileId` is always a download: `Content-Disposition: attachment` with the original name, `Content-Type: application/octet-stream` whatever the uploader claimed, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. The owner of the file (the executor who uploaded it) may download it. Since US-31 the customer who owns the task may too, but only a file of a version that is **not a draft** (sent for review, accepted or returned): a draft is still the executor's alone, so its file is 403 `FILE_FORBIDDEN` for the customer. An unknown or deleted file is 404, anyone else's file 403 `FILE_FORBIDDEN`. A moderator downloads only a file of kind `student_document` (US-39, OQ-43 a) or `task_photo` (§4.4a); any other file is 403 `FILE_FORBIDDEN`.
 
 `GET /api/tasks/:id/result` is read by the executor, who sees the current version, a draft included, and by the customer who owns the task, who sees the latest version that is not a draft and gets `{ "result": null }` while there is none (US-31). Anyone else is 403 `NOT_EXECUTOR` (OQ-35 b). While the task is in revision both also get `lastReturn`, the latest comment of the customer, which stays after the student started a new draft (§4.2a, US-33); at any other time it is `null`.
 

@@ -1,18 +1,30 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createTaskSchema, MESSAGES_UK, type CreateTaskInput } from '@ctoc/shared';
+import { checkTaskPhotoUpload, createTaskSchema, MESSAGES_UK, type CreateTaskInput } from '@ctoc/shared';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
-import { createTask } from '../queries/createTask';
+import { createTask, uploadTaskPhoto } from '../queries/createTask';
 import { StarHint } from '../../../ui/StarHint';
 
-type FormValues = CreateTaskInput;
+/** The photo is not a field of the form schema: it is uploaded first and only its id goes with the task (api.md §4.4a). */
+type FormValues = Omit<CreateTaskInput, 'photoFileId'>;
+
 const FIELDS: (keyof FormValues)[] = ['title', 'description', 'priceKopecks', 'deadlineAt'];
+/** The form validates the four fields; the photo has its own check and upload. */
+const formSchema = createTaskSchema.omit({ photoFileId: true });
 
 /** Message for a validation code coming from the shared schema (its zod messages are error codes). */
 const messageFor = (code: string | undefined): string | undefined =>
   code ? ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.VALIDATION_FAILED) : undefined;
+
+/** The photo field has its own texts: the document ones in the dictionary say «або PDF», which is wrong here. */
+const photoMessageFor = (code: string): string =>
+  code === 'FILE_TYPE_NOT_ALLOWED'
+    ? 'Дозволено лише зображення JPG або PNG'
+    : code === 'NETWORK_ERROR'
+      ? 'Немає зв’язку із сервером. Спробуйте ще раз.'
+      : (messageFor(code) ?? MESSAGES_UK.INTERNAL_ERROR);
 
 /** The form shows UAH; the API takes integer kopecks. Not a number gives NaN, which the schema rejects. */
 const uahToKopecks = (uah: string): number => (uah.trim() === '' ? Number.NaN : Math.round(Number(uah.replace(',', '.')) * 100));
@@ -48,6 +60,12 @@ export function TaskForm() {
   const [sent, setSent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  /** A photo that is already uploaded, so a retry after a failed create does not upload it again. */
+  const uploaded = useRef<{ file: File; id: string } | null>(null);
+  /** Changing the key empties the file input after a successful send. */
+  const [photoInputKey, setPhotoInputKey] = useState(0);
   const {
     register,
     handleSubmit,
@@ -56,7 +74,7 @@ export function TaskForm() {
     reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
-    resolver: zodResolver(createTaskSchema),
+    resolver: zodResolver(formSchema),
     defaultValues: { title: '', description: '' },
   });
 
@@ -76,9 +94,34 @@ export function TaskForm() {
     setFormError(null);
     setNeedsConfirm(false);
     setSent(false);
+    setPhotoError(null);
     try {
-      await createTask(values);
+      let photoFileId: string | undefined;
+      if (photo) {
+        // The same rules as the server (shared); the server still checks the content of the file.
+        const rejected = checkTaskPhotoUpload({ mime: photo.type, sizeBytes: photo.size, fileName: photo.name });
+        if (rejected) {
+          setPhotoError(photoMessageFor(rejected));
+          return;
+        }
+        if (uploaded.current?.file !== photo) {
+          try {
+            uploaded.current = { file: photo, id: (await uploadTaskPhoto(photo)).photo.id };
+          } catch (error) {
+            if (error instanceof ApiClientError && error.code !== 'AUTH_REQUIRED' && error.code !== 'EMAIL_NOT_CONFIRMED') {
+              setPhotoError(photoMessageFor(error.code));
+              return;
+            }
+            throw error;
+          }
+        }
+        photoFileId = uploaded.current.id;
+      }
+      await createTask(photoFileId ? { ...values, photoFileId } : values);
       reset();
+      setPhoto(null);
+      uploaded.current = null;
+      setPhotoInputKey((key) => key + 1);
       setSent(true);
     } catch (error) {
       if (error instanceof ApiClientError && error.code === 'AUTH_REQUIRED') {
@@ -153,6 +196,26 @@ export function TaskForm() {
         </span>
         <span id="price-error" role="alert">
           {fieldMessage('priceKopecks')}
+        </span>
+      </p>
+      <p>
+        <label htmlFor="photo">Фото (необов’язково)</label>
+        <input
+          key={photoInputKey}
+          id="photo"
+          type="file"
+          accept="image/jpeg,image/png"
+          aria-invalid={photoError ? true : undefined}
+          aria-describedby="photo-hint photo-error"
+          onChange={(event) => {
+            setPhoto(event.target.files?.[0] ?? null);
+            setPhotoError(null);
+            setSent(false);
+          }}
+        />
+        <span id="photo-hint">JPG або PNG, до 10 МБ. Фото побачать лише модератори.</span>
+        <span id="photo-error" role="alert">
+          {photoError}
         </span>
       </p>
       <p>

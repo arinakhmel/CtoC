@@ -105,7 +105,7 @@ Primary key: `(user_id, skill_id)`.
 |---|---|---|
 | id | TEXT | PK |
 | owner_id | TEXT | FK users |
-| kind | TEXT | CHECK IN (`student_document`,`result`) |
+| kind | TEXT | CHECK IN (`student_document`,`result`,`task_photo`). A `task_photo` is the optional photo of a task (api.md §4.4a): JPG or PNG by content, owned by the customer, shown only to the owner and moderators. |
 | storage_key | TEXT | NOT NULL, UNIQUE |
 | original_name | TEXT | NOT NULL |
 | mime | TEXT | NOT NULL. A student document: detected by content (JPEG, PNG, PDF). A result file (US-27): the type the browser claimed, kept only to show it, because results may be any type; its content is checked only to refuse executables (OQ-35). Never used as the type of a download. |
@@ -150,7 +150,8 @@ Indexes:
 | commission_kopecks | INTEGER | NULL until published |
 | net_kopecks | INTEGER | NULL until published |
 | executor_id | TEXT | FK users, NULL |
-| moderation_reason | TEXT | NULL |
+| moderation_reason | TEXT | NULL. Always set on a rejection: the moderator's text on the web, or «Відхилено модератором» / the reply text from Telegram. |
+| photo_file_id | TEXT | FK files, NULL, UNIQUE. The optional photo (api.md §4.4a); one photo belongs to at most one task. |
 | published_at, assigned_at, completed_at, cancelled_at | INTEGER | NULL |
 | created_at, updated_at | INTEGER | NOT NULL |
 

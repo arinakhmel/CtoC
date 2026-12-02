@@ -1,6 +1,6 @@
 import type { ModTaskStatus } from '@ctoc/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch, apiPost } from '../../../lib/api';
+import { apiBlob, apiFetch, apiPost } from '../../../lib/api';
 
 export interface ModTask {
   id: string;
@@ -11,8 +11,19 @@ export interface ModTask {
   customer: { id: string; displayName: string };
   status: ModTaskStatus;
   moderationReason: string | null;
+  /** The optional photo of the customer; only moderators can download it (api.md §4.4a). */
+  photo: { id: string; mime: string; sizeBytes: number } | null;
   createdAt: string;
 }
+
+/** GET /api/files/:id for the photo of a task. The API serves files only to authorized users, so it is fetched with the session, not used as an `<img src>`. */
+export const useTaskPhoto = (photo: ModTask['photo']) =>
+  useQuery({
+    queryKey: ['mod', 'task-photo', photo?.id],
+    enabled: !!photo,
+    staleTime: Infinity,
+    queryFn: () => apiBlob(`/files/${encodeURIComponent(photo!.id)}`, photo!.mime),
+  });
 
 const queueKey = ['mod', 'tasks'] as const;
 
