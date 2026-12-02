@@ -6,6 +6,9 @@ import {
   loginSchema,
   registerSchema,
   resendConfirmationSchema,
+  forgotPasswordSchema,
+  resetPasswordFormSchema,
+  resetPasswordSchema,
   VERIFICATION_STATUS_LABELS_UK,
 } from '../src';
 import { codesOf, fieldsOf } from './helpers';
@@ -117,3 +120,26 @@ describe('US-08 verification labels and upload rules', () => {
     expect(checkDocumentUpload({ ...base, sizeBytes: 10 * 1024 * 1024 + 1 })).toBe('FILE_TOO_LARGE');
   });
 });
+
+describe('US-51 password reset schemas', () => {
+  it('US-51 sc.3: the request takes a normalised email and rejects a malformed one', () => {
+    expect(forgotPasswordSchema.parse({ email: ' User@University.EDU.UA ' }).email).toBe('user@university.edu.ua');
+    expect(codesOf(forgotPasswordSchema, { email: 'nope' })).toEqual(['VALIDATION_FAILED']);
+  });
+
+  it('US-51 sc.1: the new password follows the sign-up rule (8 characters) and unknown keys are stripped', () => {
+    expect(resetPasswordSchema.parse({ token: ' abc ', password: 'secret-pass', role: 'moderator' })).toEqual({ token: 'abc', password: 'secret-pass' });
+    expect(codesOf(resetPasswordSchema, { token: 'abc', password: 'short' })).toEqual(['VALIDATION_FAILED']);
+  });
+
+  it('US-51 sc.2: a missing or empty token is TOKEN_INVALID', () => {
+    expect(codesOf(resetPasswordSchema, { password: 'secret-pass' })).toEqual(['TOKEN_INVALID']);
+    expect(codesOf(resetPasswordSchema, { token: '  ', password: 'secret-pass' })).toEqual(['TOKEN_INVALID']);
+  });
+
+  it('US-51 sc.1: the form needs the repeated password to match', () => {
+    expect(resetPasswordFormSchema.safeParse({ password: 'secret-pass', confirmPassword: 'secret-pass' }).success).toBe(true);
+    expect(fieldsOf(resetPasswordFormSchema, { password: 'secret-pass', confirmPassword: 'other-pass' })).toContain('confirmPassword');
+  });
+});
+

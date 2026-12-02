@@ -73,6 +73,18 @@ export const PAGES: PageConfig[] = [
     stories: ["US-07"],
   },
   {
+    path: "/forgot-password",
+    title: "Request a password reset link by email",
+    access: "P",
+    stories: ["US-51"],
+  },
+  {
+    path: "/reset-password",
+    title: "Set a new password from the emailed link",
+    access: "P",
+    stories: ["US-51"],
+  },
+  {
     path: "/u/:userId",
     title: "Public student profile: badge, skills, bio, experience",
     access: "P",

@@ -23,9 +23,9 @@ describe('overview.md §4: frontend pages mapped to stories', () => {
     expect(PAGES).toEqual(rows);
   });
 
-  it('covers every story from US-01 to US-50', () => {
+  it('covers every story from US-01 to US-51', () => {
     const covered = new Set(PAGES.flatMap((page) => page.stories));
-    const missing = Array.from({ length: 50 }, (_, i) => `US-${String(i + 1).padStart(2, '0')}`).filter((id) => !covered.has(id));
+    const missing = Array.from({ length: 51 }, (_, i) => `US-${String(i + 1).padStart(2, '0')}`).filter((id) => !covered.has(id));
     expect(missing).toEqual([]);
   });
 

@@ -65,3 +65,20 @@ export const teamLoginSchema = teamCodeSchema.extend({
   account: z.enum(TEAM_LOGIN_ACCOUNTS, { errorMap: () => ({ message: 'VALIDATION_FAILED' }) }),
 });
 export type TeamLoginInput = z.infer<typeof teamLoginSchema>;
+
+/** US-51. Public request for a reset link. Same shape as the resend of US-07/S3. */
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** US-51/S1, S2. The token comes from the emailed link; the new password follows the sign-up rule. */
+export const resetPasswordSchema = z.object({
+  token: z.string({ required_error: 'TOKEN_INVALID', invalid_type_error: 'TOKEN_INVALID' }).trim().min(1, 'TOKEN_INVALID'),
+  password: passwordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+/** US-51/S1. The form also asks to repeat the password; only `token` and `password` are sent to the API. */
+export const resetPasswordFormSchema = z
+  .object({ password: passwordSchema, confirmPassword: z.string() })
+  .refine((value) => value.password === value.confirmPassword, { path: ['confirmPassword'], message: 'VALIDATION_FAILED' });
+export type ResetPasswordFormInput = z.infer<typeof resetPasswordFormSchema>;

@@ -64,6 +64,8 @@ export const PAGE_NAMES: Record<string, Record<Lang, string>> = {
   '/register': { uk: 'Реєстрація', en: 'Sign up' },
   '/login': { uk: 'Вхід', en: 'Log in' },
   '/confirm-email': { uk: 'Підтвердження пошти', en: 'Email confirmation' },
+  '/forgot-password': { uk: 'Відновлення доступу', en: 'Forgot password' },
+  '/reset-password': { uk: 'Скидання пароля', en: 'Password reset' },
   '/u/:userId': { uk: 'Публічний профіль', en: 'Public profile' },
   '/me/profile': { uk: 'Мій профіль', en: 'My profile' },
   '/me/verification': { uk: 'Верифікація студента', en: 'Student verification' },

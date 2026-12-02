@@ -23,7 +23,7 @@ The digest found real gaps: no story for customer sign-up (G-01), no rule on dua
 **Roles (resolves G-01 to G-04, G-22; assumptions A-01 to A-04, A-25).**
 - One role per account: `student`, `customer` or `moderator` (a single internal role covering moderation and admin).
 - Sign-up asks "I am a student / I am a customer". Students need an email from a university domain on an allow-list (a static, admin-editable list, A-17). Customers may use any email.
-- Both confirm email with the same token flow (US-07). The token is random, stored hashed, and expires after 24 hours.
+- Both confirm email with the same token flow (US-07). The token is random, stored hashed, and expires after 24 hours. Password reset (US-51) reuses the same `email_tokens` table with `purpose = reset_password`; its token expires after 1 hour, and a successful reset deletes every session of the user.
 - Student verification is data, not a role: a `verification_requests` table with the status and the moderator's decision. The «верифікований студент» badge is **derived** from an approved request.
 - Moderator accounts are created by the seed or a script, never by self-registration.
 - A confirmed `student` without approval can edit a profile, submit documents and read the feed and task details, but cannot apply (US-18/S3). The apply button is visible and answers 403 `STUDENT_NOT_VERIFIED` with a prompt to verify (decision OQ-19).
@@ -36,10 +36,10 @@ The digest found real gaps: no story for customer sign-up (G-01), no rule on dua
 
 - **Simpler:** one auth mechanism that the team can reason about. The role model fits one table.
 - **Harder:** a person who is both a student and a customer needs a second account (accepted, A-02). The session table must be cleaned of expired rows.
-- **Postponed:** password reset (planned to reuse the token mechanism), multi-role accounts, business verification, mobile clients.
+- **Postponed:** multi-role accounts, business verification, mobile clients.
 
 No disagreement with `options.md`.
 
 ## Related stories
 
-US-06, US-07, US-08, US-09, US-18, US-23, US-31, US-39; digest G-01 to G-04, NFR-07, NFR-08, NFR-12, NFR-13.
+US-06, US-07, US-51, US-08, US-09, US-18, US-23, US-31, US-39; digest G-01 to G-04, NFR-07, NFR-08, NFR-12, NFR-13.

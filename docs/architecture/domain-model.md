@@ -41,7 +41,7 @@ The tables behind this model are in [`data-model.md`](data-model.md). The HTTP c
 |---|---|---|
 | `token` | At least 32 random bytes. Only a hash is stored. Single use. | US-07/CL "унікальний токен"; [ADR-0006] |
 | `expiresAt` | Created at + 24 h. | US-07/CL [ex] |
-| `purpose` | `confirm_email` (`reset_password` is reserved). | US-07, OQ-11 |
+| `purpose` | `confirm_email` (24 h) or `reset_password` (1 h). A token of one purpose is never accepted for the other. A new reset request invalidates the older unused reset tokens of the user. | US-07, US-51, OQ-49 |
 
 A resend creates a new token and invalidates older unused ones (US-07/S3; invalidation [prop]).
 
