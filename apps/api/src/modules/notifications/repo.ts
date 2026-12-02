@@ -35,3 +35,7 @@ export const markNotificationRead = (userId: string, id: string, now: Date) =>
 
 export const notificationExistsForUser = async (userId: string, id: string): Promise<boolean> =>
   (await prisma.notification.count({ where: { id, userId } })) > 0;
+
+/** The address of a user, for an email sent after a commit (api.md §4.3b). Never part of any response. */
+export const findEmailOfUser = async (userId: string): Promise<string | null> =>
+  (await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email ?? null;

@@ -4,7 +4,7 @@ import { Prisma, type User } from '@prisma/client';
 import { ApiError } from '../../errors';
 import { prisma } from '../../platform/db';
 import { getPublicProfiles } from '../identity/service';
-import { notifyApplicationReceived, notifyExecutorSelected } from '../notifications/service';
+import { emailApplicationReceived, notifyApplicationReceived, notifyExecutorSelected } from '../notifications/service';
 import { getEscrowByKey, holdEscrow } from '../payments/service';
 import { assertTaskOpen, assignTask, deleteTask, getTask,
   getTaskOwnerAndTitle, getTaskOwnerView } from
@@ -38,14 +38,15 @@ export async function createApplication(user: User, taskId: string, input: Creat
   assertCanApply(user);
   await getTask(user, taskId); // 404 NOT_FOUND when the task is not open to students
 
+  let created: { application: Awaited<ReturnType<typeof insertApplication>>; task: { id: string; title: string; customerId: string } };
   try {
-    return await prisma.$transaction(async (tx) => {
+    created = await prisma.$transaction(async (tx) => {
       await assertTaskOpen(tx, taskId);
       const application = await insertApplication(tx, newApplicationData(taskId, user.id, input));
       // US-47: the owner is told in the same transaction. A duplicate (INV-09) throws above and leaves no notification (sc.2).
       const task = await getTaskOwnerAndTitle(tx, taskId);
       await notifyApplicationReceived(tx, task.customerId, task);
-      return application;
+      return { application, task };
     });
   } catch (error) {
     // P2002 is a unique violation. The only unique index on applications is (task, student), INV-09. If another one is added,
@@ -55,6 +56,9 @@ export async function createApplication(user: User, taskId: string, input: Creat
     }
     throw error;
   }
+  // After the commit, once per created application: the email to the owner (OQ-51). A refused or duplicate application never gets here.
+  await emailApplicationReceived(created.task.customerId, created.task);
+  return created.application;
 }
 
 /**

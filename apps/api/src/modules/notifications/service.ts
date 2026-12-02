@@ -3,6 +3,7 @@ import type { Prisma, User } from '@prisma/client';
 import { ApiError } from '../../errors';
 import { applicationReceivedPayload, executorSelectedPayload, resultAcceptedPayload, resultReturnedPayload, resultSubmittedPayload, taskPublishedPayload, taskRejectedPayload, verificationRejectedPayload } from './domain';
 import { assertCanUseNotifications } from './policy';
+export { emailApplicationReceived, emailResultSubmitted, emailTaskPublished, emailTaskRejected } from './email';
 import { insertNotification, listNotificationsOfUser, markNotificationRead, notificationExistsForUser } from './repo';
 
 /**

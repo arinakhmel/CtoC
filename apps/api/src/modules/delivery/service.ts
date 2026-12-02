@@ -5,7 +5,7 @@ import { ApiError } from '../../errors';
 import { prisma } from '../../platform/db';
 import { getFileStorage } from '../../platform/ports/file-storage';
 import { createExperienceRecord } from '../experience/service';
-import { notifyResultAccepted, notifyResultReturned, notifyResultSubmitted } from '../notifications/service';
+import { emailResultSubmitted, notifyResultAccepted, notifyResultReturned, notifyResultSubmitted } from '../notifications/service';
 import { payoutSplitOf } from '../payments/domain';
 import { releaseEscrow } from '../payments/service';
 import { getTaskForDelivery, isTaskPhotoOpenToStudents, lockTaskForDelivery, moveTaskToDone, moveTaskToReview, moveTaskToRevision } from '../tasks/service';
@@ -116,6 +116,8 @@ export async function submitResult(user: User, taskId: string) {
     if ((await submitVersion(tx, draft.id, new Date())).count === 0) throw new ApiError('INVALID_TRANSITION');
     await notifyResultSubmitted(tx, task.customerId, { id: task.id, title: task.title });
   });
+  // After the commit, once per submitted version (also after a revision): the email to the owner (OQ-51). A refused submit never gets here.
+  await emailResultSubmitted(task.customerId, { id: task.id, title: task.title });
   return { task: { id: task.id, status: 'in_review' as const }, version: await findCurrentVersion(task.id) };
 }
 

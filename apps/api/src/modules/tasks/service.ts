@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { checkTaskPhotoUpload, isResultEditable, LIMITS, splitPrice, type CreateTaskInput, type FeedQuery, type ModTaskStatus } from '@ctoc/shared';
 import { Prisma, type User } from '@prisma/client';
 import { ApiError } from '../../errors';
-import { notifyTaskPublished, notifyTaskRejected } from '../notifications/service';
+import { emailTaskPublished, emailTaskRejected, notifyTaskPublished, notifyTaskRejected } from '../notifications/service';
 import { prisma } from '../../platform/db';
 import { getFileStorage } from '../../platform/ports/file-storage';
 import { acceptRefusal, assignRefusal, chatStateOf, deleteRefusal, detectPhotoMime, newTaskData, resultRefusal, returnRefusal, REVISION, submitRefusal } from './domain';
@@ -346,7 +346,7 @@ async function commissionBpInForce(tx: Prisma.TransactionClient): Promise<number
  * (api.md §4.8a). The event stays traceable to the customer through the task: `entityId` is the task, `Task.customerId` the account.
  */
 export async function publishTask(moderatorId: string | null, id: string, audit: Record<string, unknown> = {}) {
-  return prisma.$transaction(async (tx) => {
+  const published = await prisma.$transaction(async (tx) => {
     const task = await findModTaskTx(tx, id);
     if (!task) throw new ApiError('NOT_FOUND');
     const commissionBp = await commissionBpInForce(tx);
@@ -357,11 +357,14 @@ export async function publishTask(moderatorId: string | null, id: string, audit:
     await notifyTaskPublished(tx, task.customerId, { id, title: task.title });
     return (await findModTaskTx(tx, id))!;
   });
+  // After the commit, once: the web and Telegram entrances both come through here (US-49, OQ-51). A repeat threw above.
+  await emailTaskPublished(published.customerId, { id, title: published.title });
+  return published;
 }
 
 /** US-40 sc.2, US-49 sc.2. The same transaction shape: `pending_moderation` → `rejected` with the reason, an audit event, the notification with the reason. */
 export async function rejectTask(moderatorId: string | null, id: string, reason: string, audit: Record<string, unknown> = {}) {
-  return prisma.$transaction(async (tx) => {
+  const rejected = await prisma.$transaction(async (tx) => {
     const task = await findModTaskTx(tx, id);
     if (!task) throw new ApiError('NOT_FOUND');
     const changed = await rejectTaskTx(tx, id, reason);
@@ -370,4 +373,7 @@ export async function rejectTask(moderatorId: string | null, id: string, reason:
     await notifyTaskRejected(tx, task.customerId, { id, title: task.title }, reason);
     return (await findModTaskTx(tx, id))!;
   });
+  // After the commit, once, with the reason exactly as saved (US-49, OQ-51): the same text as the row and the in-app notification.
+  await emailTaskRejected(rejected.customerId, { id, title: rejected.title }, rejected.moderationReason ?? reason);
+  return rejected;
 }
