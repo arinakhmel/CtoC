@@ -14,6 +14,19 @@ export const insertUser = (
 export const insertConfirmToken = (tx: Tx, data: { userId: string; tokenHash: string; expiresAt: Date }) =>
   tx.emailToken.create({ data: { ...data, purpose: 'confirm_email' } });
 
+export const insertResetToken = (tx: Tx, data: { userId: string; tokenHash: string; expiresAt: Date }) =>
+  tx.emailToken.create({ data: { ...data, purpose: 'reset_password' } });
+
+/** A new reset request invalidates the older unused reset links of the user (US-51). */
+export const invalidateUnusedResetTokens = (tx: Tx, userId: string, now: Date) =>
+  tx.emailToken.updateMany({ where: { userId, purpose: 'reset_password', usedAt: null }, data: { usedAt: now } });
+
+export const setPasswordHash = (tx: Tx, userId: string, passwordHash: string) =>
+  tx.user.update({ where: { id: userId }, data: { passwordHash } });
+
+/** US-51: after a reset no old session may stay valid. */
+export const deleteSessionsOfUser = (tx: Tx, userId: string) => tx.session.deleteMany({ where: { userId } });
+
 export const findUserByEmail = (email: string) => prisma.user.findUnique({ where: { email } });
 
 export const findTokenByHash = (tx: Tx, tokenHash: string) => tx.emailToken.findUnique({ where: { tokenHash } });

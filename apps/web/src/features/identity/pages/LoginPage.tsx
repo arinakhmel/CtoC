@@ -28,7 +28,9 @@ export function LoginPage({ page }: { page: PageConfig }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // US-46/S3: the visitor was sent here from a protected page, or the session expired during an action.
-  const sessionEnded = (useLocation().state as { notice?: string } | null)?.notice === 'AUTH_REQUIRED';
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  const sessionEnded = notice === 'AUTH_REQUIRED';
+  const passwordWasReset = notice === 'PASSWORD_RESET'; // US-51: sent here after a successful reset
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -74,6 +76,7 @@ export function LoginPage({ page }: { page: PageConfig }) {
     <article aria-labelledby="page-title">
       <h1 id="page-title"><PageTitle page={page} /></h1>
       {sessionEnded && <p role="status">{MESSAGES_UK.AUTH_REQUIRED}</p>}
+      {passwordWasReset && <p role="status">Пароль змінено. Увійдіть із новим паролем.</p>}
       <form onSubmit={onSubmit} noValidate aria-label="Вхід">
         <p>
           <label htmlFor="login-email">Електронна пошта</label>
@@ -95,6 +98,9 @@ export function LoginPage({ page }: { page: PageConfig }) {
         </button>
       </form>
       <TeamLogin />
+      <p>
+        <Link to="/forgot-password">Забули пароль?</Link>
+      </p>
       <p>
         <Link to="/register">Створити акаунт</Link>
       </p>

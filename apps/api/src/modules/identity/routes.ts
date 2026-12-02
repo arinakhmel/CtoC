@@ -1,9 +1,11 @@
 import {
   confirmEmailSchema,
+  forgotPasswordSchema,
   loginSchema,
   putSkillsSchema,
   registerSchema,
   resendConfirmationSchema,
+  resetPasswordSchema,
   teamCodeSchema,
   teamLoginSchema,
   updateProfileSchema,
@@ -21,7 +23,9 @@ import {
   login,
   logout,
   register,
+  requestPasswordReset,
   resendConfirmation,
+  resetPassword,
   setMyBio,
   setMySkills,
   suggestSkills,
@@ -46,6 +50,18 @@ export function identityRouter(): Router {
   router.post('/auth/resend-confirmation', rateLimit({ max: 5, windowMs: 3600_000 }), validateBody(resendConfirmationSchema), async (req, res) => {
     await resendConfirmation(req.body.email);
     res.status(202).end();
+  });
+
+  // US-51. 5 requests per hour per IP, the same as the resend (proposal, OQ-49). Always 202: it never shows whether the email exists.
+  router.post('/auth/forgot-password', rateLimit({ max: 5, windowMs: 3600_000 }), validateBody(forgotPasswordSchema), async (req, res) => {
+    await requestPasswordReset(req.body.email);
+    res.status(202).end();
+  });
+
+  // US-51. 10 attempts per hour per IP (proposal, OQ-49). No session is created: the user logs in with the new password.
+  router.post('/auth/reset-password', rateLimit({ max: 10, windowMs: 3600_000 }), validateBody(resetPasswordSchema), async (req, res) => {
+    await resetPassword(req.body.token, req.body.password);
+    res.status(204).end();
   });
 
   // 5 failed logins per 15 minutes per IP (proposal, US-45/S3). Successful logins are not counted.

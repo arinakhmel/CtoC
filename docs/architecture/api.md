@@ -39,6 +39,8 @@ The contract between `apps/web` and `apps/api`. The style is decided in ADR-0005
 | POST | `/api/auth/register` | US-06, US-43, US-44 | P | 201 (body: §4.5) | 400 `VALIDATION_FAILED`, `EMAIL_DOMAIN_NOT_ALLOWED` · 409 `EMAIL_TAKEN` · 429 |
 | POST | `/api/auth/confirm-email` | US-07/S1, S2 | P | 200 (body: §4.6) | 400 `TOKEN_INVALID`, `TOKEN_EXPIRED` |
 | POST | `/api/auth/resend-confirmation` | US-07/S3 | P (OQ-20) | 202, no body | 400 `VALIDATION_FAILED` · 409 `EMAIL_ALREADY_CONFIRMED` · 429 |
+| POST | `/api/auth/forgot-password` | US-51/S1, S3 | P | 202, no body | 400 `VALIDATION_FAILED` · 429 `RATE_LIMITED` |
+| POST | `/api/auth/reset-password` | US-51/S1, S2 | P | 204, no body | 400 `TOKEN_INVALID`, `TOKEN_EXPIRED`, `VALIDATION_FAILED` · 429 `RATE_LIMITED` |
 | POST | `/api/auth/login` | US-45 | P | 200, sets `sid` (body: §4.7) | 400 `VALIDATION_FAILED` · 401 `INVALID_CREDENTIALS` · 429 `RATE_LIMITED` |
 | GET | `/api/auth/team-login` | ADR-0010 | P | 200 `{ enabled }`: true when the server has `TEAM_LOGIN_CODE`. The code is never returned | — |
 | POST | `/api/auth/team-login/check` | ADR-0010 | P | 204 for the right `{ code }` | 400 `VALIDATION_FAILED` · 401 `INVALID_CREDENTIALS` · 404 `NOT_FOUND` (feature off) · 429 `RATE_LIMITED` (5 wrong codes / 15 min / IP) |
@@ -164,8 +166,8 @@ Messages marked **[AC]** are quoted from a Gherkin scenario and must match exact
 |---|---|---|---|---|
 | 400 | `VALIDATION_FAILED` | Generic schema failure. `details` lists the fields. | «Перевірте правильність заповнення полів» | US-16/S2, US-17/S3 |
 | 400 | `EMAIL_DOMAIN_NOT_ALLOWED` | A student email is not on the university allow-list. | **[AC]** «Дозволено реєстрацію лише з використанням університетської електронної пошти» | US-06/S2 |
-| 400 | `TOKEN_INVALID` | Unknown or used confirmation token. | «Посилання недійсне» | US-07 |
-| 400 | `TOKEN_EXPIRED` | Token older than 24 h. The UI offers a resend. | «Термін дії посилання минув. Надіслати лист повторно?» | US-07/S2 |
+| 400 | `TOKEN_INVALID` | Unknown or used confirmation or reset token, or a token of the other kind. | «Посилання недійсне» | US-07, US-51/S2 |
+| 400 | `TOKEN_EXPIRED` | Token past its lifetime (24 h for confirmation, 1 h for reset). The UI offers a resend or a new reset request. | «Термін дії посилання минув. Надіслати лист повторно?» | US-07/S2, US-51/S2 |
 | 400 | `FILE_TYPE_NOT_ALLOWED` | Document not JPG/PNG/PDF, or result is an executable. | «Дозволено лише зображення або PDF» (documents) · «Цей тип файлу заборонено з міркувань безпеки» (results) | US-08/S2, US-27/S2 |
 | 400 | `FILE_TOO_LARGE` | Over 10 MB (document) or 50 MB (result). | **[AC]** «Файл занадто великий. Максимальний розмір — 10 МБ» (50 МБ for results) | US-08/S3, US-27/S3 |
 | 400 | `TOO_MANY_FILES` | More than 10 files in one result version. | «Забагато файлів у результаті» | domain-model [prop] |
@@ -584,6 +586,20 @@ The response is the customer's own view: no commission fields (they are taken at
 
 - A token works once. An unknown, used or replaced token gives 400 `TOKEN_INVALID`. A token past its 24 h lifetime that was never used gives 400 `TOKEN_EXPIRED`, and the UI offers a resend.
 - Resend takes `{ "email": "user@knu.edu.ua" }` and answers 202 with no body. It stores a new token, invalidates the older unused ones and sends a new email (the dev outbox shows it). An unknown email also gets 202 and nothing is sent. A confirmed account gets 409 `EMAIL_ALREADY_CONFIRMED`. Limit: 5 requests per hour per IP, then 429 `RATE_LIMITED` (proposal). Public access is open question OQ-20.
+
+### 4.6a `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` (US-51)
+
+```json
+{ "email": "user@knu.edu.ua" }
+```
+
+`forgot-password` answers 202 with no body. It stores a new `reset_password` token (valid **1 hour**, only its hash is stored), invalidates the older unused reset tokens of the user and sends an email with the link `/reset-password?token=…` through the `Mailer` port. An unknown email gets the same 202 and nothing is sent, so the answer never shows whether an account exists (OQ-49). An unconfirmed account may reset too, and the reset does not confirm its email. Limit: 5 requests per hour per IP, then 429 `RATE_LIMITED` (proposal). The timing differs a little for an unknown email (no email is sent), as for `resend-confirmation`.
+
+```json
+{ "token": "…token from the emailed link…", "password": "new-secret-pass" }
+```
+
+`reset-password` answers 204 with no body and creates no session: the user logs in with the new password. In one transaction the token is consumed by a conditional update (single use, not expired), the password hash is replaced and **every session of the user is deleted**. An unknown, used, replaced or non-reset token gives 400 `TOKEN_INVALID`. A reset token past its 1 h lifetime that was never used gives 400 `TOKEN_EXPIRED`. The password follows the sign-up rule (8 characters, 400 `VALIDATION_FAILED`), and a failed validation does not spend the link. Two parallel requests with one link: one gets 204, the other 400 `TOKEN_INVALID`. Limit: 10 requests per hour per IP (proposal).
 
 ### 4.7 `POST /api/auth/login`, `POST /api/auth/logout` and `GET /api/me` (US-45, US-46)
 

@@ -8,6 +8,7 @@ import { getMailer } from '../../platform/ports/mailer';
 import { assertStudentWithConfirmedEmail } from './policy';
 import {
   CONFIRM_TOKEN_TTL_MS,
+  RESET_TOKEN_TTL_MS,
   generateSessionId,
   generateToken as defaultGenerateToken,
   hashSessionId,
@@ -20,6 +21,7 @@ import {
 import {
   confirmUser,
   deleteExpiredSessions,
+  deleteSessionsOfUser,
   deleteSessionById,
   consumeToken,
   findTokenByHash,
@@ -29,14 +31,17 @@ import {
   findUserByEmail,
   findUserById,
   insertConfirmToken,
+  insertResetToken,
   insertSession,
   insertSkill,
   insertUser,
   invalidateUnusedConfirmTokens,
+  invalidateUnusedResetTokens,
   isUniversityDomainListed,
   listCatalogSkillNames,
   listSkillNames,
   replaceProfileSkills,
+  setPasswordHash,
   upsertBio,
   findBio,
 } from './repo';
@@ -137,6 +142,64 @@ export async function resendConfirmation(email: string, deps: { generateToken?: 
     });
   });
   await sendConfirmationEmail(user.email, token);
+}
+
+/** Sent after the transaction. A failed send never fails the request (integrations.md). */
+async function sendResetEmail(to: string, token: string): Promise<void> {
+  const link = `${appUrl()}/reset-password?token=${encodeURIComponent(token)}`;
+  try {
+    await getMailer().send({
+      to,
+      subject: 'Скидання пароля в CtoC',
+      text: `Щоб встановити новий пароль, відкрийте посилання (діє 1 годину). Якщо це були не ви, просто проігноруйте лист: ${link}`,
+      link,
+    });
+  } catch (error) {
+    console.error('Password reset email was not sent', error);
+  }
+}
+
+/**
+ * US-51/S1, S3. Public. Older unused reset tokens are invalidated and a new one is stored in one transaction, then the
+ * email goes out. An unknown email gets the same silent answer as a known one and no email (the answer never shows
+ * whether an account exists). An unconfirmed account may reset too: the reset does not confirm the email (OQ-49).
+ */
+export async function requestPasswordReset(email: string, deps: { generateToken?: () => string } = {}) {
+  const user = await findUserByEmail(email);
+  if (!user) return;
+
+  const token = (deps.generateToken ?? defaultGenerateToken)();
+  await prisma.$transaction(async (tx) => {
+    await invalidateUnusedResetTokens(tx, user.id, new Date());
+    await insertResetToken(tx, {
+      userId: user.id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+    });
+  });
+  await sendResetEmail(user.email, token);
+}
+
+/**
+ * US-51/S1, S2. In one transaction: the token is consumed by a conditional update (single use, not expired), the
+ * password is replaced and every session of the user is deleted. Two concurrent requests with one link: one wins,
+ * the other gets TOKEN_INVALID. A confirmation token is not a reset token (purpose is checked). The hash is computed
+ * before the transaction so the write lock is not held during bcrypt.
+ */
+export async function resetPassword(token: string, newPassword: string) {
+  const tokenHash = hashToken(token);
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const row = await findTokenByHash(tx, tokenHash);
+    if (!row || row.purpose !== 'reset_password') throw new ApiError('TOKEN_INVALID');
+
+    const consumed = await consumeToken(tx, row.id, now);
+    if (consumed.count === 0) throw new ApiError(tokenFailure(row, now));
+
+    await setPasswordHash(tx, row.userId, passwordHash);
+    await deleteSessionsOfUser(tx, row.userId);
+  });
 }
 
 /** Compared when the email is unknown, so both failures take about the same time (US-45/S2). */

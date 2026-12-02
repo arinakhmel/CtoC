@@ -57,7 +57,7 @@ Indexes: `(user_id)`, `(expires_at)` for cleanup.
 |---|---|---|
 | id | TEXT | PK |
 | user_id | TEXT | FK users |
-| purpose | TEXT | CHECK IN (`confirm_email`,`reset_password`) |
+| purpose | TEXT | CHECK IN (`confirm_email`,`reset_password`). Lifetime: 24 h for `confirm_email`, 1 h for `reset_password` (US-51). |
 | token_hash | TEXT | NOT NULL, UNIQUE |
 | expires_at | INTEGER | NOT NULL |
 | used_at | INTEGER | NULL |

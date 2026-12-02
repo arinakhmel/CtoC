@@ -2,7 +2,9 @@ import type { ReactElement } from 'react';
 import { createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../pages/NotFound';
 import { ConfirmEmailPage } from '../features/identity/pages/ConfirmEmailPage';
+import { ForgotPasswordPage } from '../features/identity/pages/ForgotPasswordPage';
 import { LoginPage } from '../features/identity/pages/LoginPage';
+import { ResetPasswordPage } from '../features/identity/pages/ResetPasswordPage';
 import { MyProfilePage } from '../features/identity/pages/MyProfilePage';
 import { ProfilePage } from '../features/identity/pages/ProfilePage';
 import { MyApplicationsPage } from '../features/applications/pages/MyApplicationsPage';
@@ -40,6 +42,8 @@ const IMPLEMENTED: Record<string, (page: PageConfig) => ReactElement> = {
   '/me/profile': (page) => <MyProfilePage page={page} />,
   '/me/verification': (page) => <VerificationPage page={page} />,
   '/confirm-email': (page) => <ConfirmEmailPage page={page} />,
+  '/forgot-password': (page) => <ForgotPasswordPage page={page} />,
+  '/reset-password': (page) => <ResetPasswordPage page={page} />,
   '/feed': (page) => <FeedPage page={page} />,
   '/tasks/:id': (page) => <TaskPage page={page} />,
   '/me/applications': (page) => <MyApplicationsPage page={page} />,
