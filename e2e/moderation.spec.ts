@@ -57,6 +57,7 @@ test.describe('Journey moderation: the moderator decides on student documents an
     await feed.page.goto('/feed');
     const card = feed.page.getByRole('article', { name: title });
     await expect(card).toBeVisible();
+    await card.getByRole('button', { name: 'Скільки я отримаю після комісії' }).click();
     await expect(card.getByText('Ви отримаєте (після комісії)')).toBeVisible();
     await expect(card).toContainText(/900 грн/);
 
