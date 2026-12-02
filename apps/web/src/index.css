@@ -922,10 +922,22 @@ form > button[type='submit'] {
   font-size: 0.95rem;
   font-weight: 600;
 }
+/* A round badge with «!» in front of the text: filled with the alert colour, the mark in the background colour. */
 [role='alert']:not(:empty)::before {
-  content: '!\00a0' / '';
-  font-family: var(--font-mono);
+  content: '!' / '';
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--danger-bg);
+  font-family: inherit;
+  font-size: 0.85em;
   font-weight: 800;
+  line-height: 1;
+  vertical-align: 0.1em;
 }
 [role='alert']:empty {
   margin: 0;

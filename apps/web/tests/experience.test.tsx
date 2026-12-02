@@ -119,4 +119,29 @@ describe('/me/profile: the student’s own experience is read only (US-38)', () 
     expect(within(card).getByText('Підтверджено платформою CtoC')).toBeInTheDocument();
     expect(within(card).getByText('18.11.2026')).toBeInTheDocument();
   });
+
+  it('US-38 the own profile always links to the public profile that customers see and to what the mark means', async () => {
+    openAt('/me/profile');
+
+    expect(await screen.findByRole('link', { name: 'Як мій профіль бачать замовники' })).toHaveAttribute('href', '/u/u1');
+    expect(screen.getByRole('link', { name: 'Що означає «Підтверджено платформою CtoC»' })).toHaveAttribute('href', '/resume-info');
+  });
 });
+
+describe('English UI on the profile pages', () => {
+  afterEach(() => window.localStorage.removeItem('ctoc.lang'));
+
+  it('with English chosen, the own profile, its records and the mark are in English', async () => {
+    window.localStorage.setItem('ctoc.lang', 'en');
+    experience = [record('x1', 'Логотип для кав’ярні', '2026-11-18T10:00:00Z')];
+    openAt('/me/profile');
+
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Experience / Résumé' })).closest('section')!;
+    expect(within(section).getByText('Confirmed by the CtoC platform')).toBeInTheDocument();
+    expect(within(section).getByText(/Completed:/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How customers see my profile' })).toHaveAttribute('href', '/u/u1');
+    expect(screen.queryByText('Підтверджено платформою CtoC')).not.toBeInTheDocument();
+  });
+});
+

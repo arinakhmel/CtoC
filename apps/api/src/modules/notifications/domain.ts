@@ -69,7 +69,14 @@ export const executorSelectedPayload = (task: { id: string; title: string }): Ex
 export const VERIFICATION_APPROVED_TEXT = 'Вашу верифікацію підтверджено. На профілі є позначка «Верифікований студент»';
 
 /** US-39 sc.2: the reason of the moderator is part of the text, so the student reads why. */
-export const verificationRejectedText = (reason: string): string => `Вашу верифікацію відхилено. Причина: ${reason}. Ви можете завантажити новий документ`;
+export const verificationRejectedText = (reason: string): string =>
+  `Вашу верифікацію відхилено. Причина: ${asSentence(reason)} Ви можете завантажити новий документ`;
+
+/** A moderator often ends the reason with a full stop; add one only when it is missing, so the text never shows «..». */
+export const asSentence = (text: string): string => {
+  const trimmed = text.trim();
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+};
 
 export const verificationRejectedPayload = (reason: string): VerificationRejectedPayload => ({ reason });
 

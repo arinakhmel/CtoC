@@ -1,7 +1,8 @@
-import { LIMITS, MESSAGES_UK, WITHDRAWAL_STATUS_LABELS_UK, WITHDRAWAL_STATUSES, type WithdrawalStatus } from '@ctoc/shared';
+import { LIMITS, MESSAGES_UK, WITHDRAWAL_STATUSES, type WithdrawalStatus } from '@ctoc/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 import { formatDate, formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { useDecideWithdrawal, useWithdrawalQueue, type ModWithdrawal } from '../queries/withdrawals';
@@ -21,34 +22,35 @@ function WithdrawalItem({ withdrawal, decide }: { withdrawal: ModWithdrawal; dec
   const [reasonError, setReasonError] = useState<string | null>(null);
   const busy = decide.isPending && decide.variables?.id === withdrawal.id;
   const titleId = `withdrawal-${withdrawal.id}`;
+  const { t } = useI18n();
 
   return (
     <article aria-labelledby={titleId}>
       <h2 id={titleId}>
-        {formatUah(withdrawal.amountKopecks)} для <Link to={`/u/${withdrawal.student.id}`}>{withdrawal.student.displayName}</Link>
+        {formatUah(withdrawal.amountKopecks)} {t('modWd.for')} <Link to={`/u/${withdrawal.student.id}`}>{withdrawal.student.displayName}</Link>
       </h2>
       <p>
-        Картка: {withdrawal.cardNumber ? <strong>{groupCard(withdrawal.cardNumber)}</strong> : <>•••• {withdrawal.cardLast4}</>}
+        {t('modWd.card')} {withdrawal.cardNumber ? <strong>{groupCard(withdrawal.cardNumber)}</strong> : <>•••• {withdrawal.cardLast4}</>}
       </p>
       <p>
-        Статус: <strong className="status-pill" data-status={withdrawal.status}>{WITHDRAWAL_STATUS_LABELS_UK[withdrawal.status]}</strong>, подано <time dateTime={withdrawal.createdAt}>{formatDate(withdrawal.createdAt)}</time>
+        {t('common.status')} <strong className="status-pill" data-status={withdrawal.status}>{t(`status.withdrawal.${withdrawal.status}` as MessageKey)}</strong>, {t('modWd.submitted')} <time dateTime={withdrawal.createdAt}>{formatDate(withdrawal.createdAt)}</time>
       </p>
-      {withdrawal.reason && <p>Причина відхилення: {withdrawal.reason}</p>}
+      {withdrawal.reason && <p>{t('modWd.reason', { reason: withdrawal.reason })}</p>}
 
       {withdrawal.status === 'requested' && !rejecting && (
         <p>
           <button type="button" disabled={busy} onClick={() => decide.mutate({ id: withdrawal.id, action: 'mark-paid' })}>
-            Позначити виплаченою
+            {t('modWd.markPaid')}
           </button>{' '}
           <button type="button" disabled={busy} onClick={() => setRejecting(true)}>
-            Відхилити
+            {t('common.reject')}
           </button>
         </p>
       )}
 
       {withdrawal.status === 'requested' && rejecting && (
         <form
-          aria-label="Відхилення заявки"
+          aria-label={t('modWd.rejectForm')}
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -59,7 +61,7 @@ function WithdrawalItem({ withdrawal, decide }: { withdrawal: ModWithdrawal; dec
             decide.mutate({ id: withdrawal.id, action: 'reject', reason: reason.trim() });
           }}
         >
-          <label htmlFor={`${titleId}-reason`}>Причина для студента</label>
+          <label htmlFor={`${titleId}-reason`}>{t('common.reasonForStudent')}</label>
           <textarea
             id={`${titleId}-reason`}
             value={reason}
@@ -77,10 +79,10 @@ function WithdrawalItem({ withdrawal, decide }: { withdrawal: ModWithdrawal; dec
             </p>
           )}
           <button type="submit" disabled={busy}>
-            Підтвердити відхилення
+            {t('common.confirmReject')}
           </button>{' '}
           <button type="button" disabled={busy} onClick={() => setRejecting(false)}>
-            Скасувати
+            {t('common.cancel')}
           </button>
         </form>
       )}
@@ -99,6 +101,7 @@ export function WithdrawalsQueuePage({ page }: { page: PageConfig }) {
   const [status, setStatus] = useState<WithdrawalStatus>('requested');
   const queue = useWithdrawalQueue(status);
   const decide = useDecideWithdrawal();
+  const { t } = useI18n();
 
   const loadCode = queue.isError ? codeOf(queue.error) : null;
   const decideCode = decide.isError ? codeOf(decide.error) : null;
@@ -112,14 +115,14 @@ export function WithdrawalsQueuePage({ page }: { page: PageConfig }) {
   return (
     <article aria-labelledby="page-title">
       <h1 id="page-title"><PageTitle page={page} /></h1>
-      <p>Виплата робиться вручну: переказ на картку студента, потім позначка тут. Повний номер картки видно лише до рішення.</p>
+      <p>{t('modWd.lead')}</p>
 
       <fieldset className="segment-radios">
-        <legend>Показати</legend>
+        <legend>{t('modWd.show')}</legend>
         {WITHDRAWAL_STATUSES.map((value) => (
           <label key={value}>
             <input type="radio" name="withdrawal-status" value={value} checked={status === value} onChange={() => setStatus(value)} />
-            {WITHDRAWAL_STATUS_LABELS_UK[value]}
+            {t(`status.withdrawal.${value}` as MessageKey)}
           </label>
         ))}
       </fieldset>
@@ -127,14 +130,14 @@ export function WithdrawalsQueuePage({ page }: { page: PageConfig }) {
       {shownError && <p role="alert">{messageFor(shownError)}</p>}
       {decide.isSuccess && (
         <p role="status">
-          Заявку {decide.data.withdrawal.status === 'paid' ? 'позначено виплаченою' : 'відхилено, гроші повернуто на баланс студента'}.
+          {decide.data.withdrawal.status === 'paid' ? t('modWd.paid') : t('modWd.rejected')}
         </p>
       )}
 
-      {queue.isPending && <p>Завантаження…</p>}
-      {queue.isSuccess && queue.data.length === 0 && <p>Заявок зі статусом «{WITHDRAWAL_STATUS_LABELS_UK[status]}» немає.</p>}
+      {queue.isPending && <p>{t('common.loading')}</p>}
+      {queue.isSuccess && queue.data.length === 0 && <p>{t('modWd.empty', { status: t(`status.withdrawal.${status}` as MessageKey) })}</p>}
       {queue.isSuccess && queue.data.length > 0 && (
-        <ul aria-label="Заявки на виведення" className="finance-list">
+        <ul aria-label={t('modWd.list')} className="finance-list">
           {queue.data.map((withdrawal) => (
             <li key={withdrawal.id}>
               <WithdrawalItem withdrawal={withdrawal} decide={decide} />

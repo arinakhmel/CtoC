@@ -2,15 +2,18 @@
  * /mod/verifications: what a valid student document looks like, so a moderator knows what to compare with. A drawn sample with
  * made-up data and a «ЗРАЗОК» stamp, not a copy of any real document. The checklist beside it is what the moderator verifies.
  */
+import { useI18n } from '../../../lib/i18n';
+
 export function SampleStudentCard() {
+  const { t } = useI18n();
   return (
     <section className="sample-check" aria-labelledby="sample-title">
-      <h2 id="sample-title">Що перевіряти</h2>
+      <h2 id="sample-title">{t('modVer.sampleTitle')}</h2>
       <div className="sample-check__grid">
-        <figure className="student-card" aria-label="Зразок студентського квитка з вигаданими даними">
+        <figure className="student-card" aria-label={t('modVer.sampleLabel')}>
           <div className="student-card__top">
-            <span className="student-card__org">Студентський квиток</span>
-            <span className="student-card__uni">Назва університету</span>
+            <span className="student-card__org">{t('modVer.cardOrg')}</span>
+            <span className="student-card__uni">{t('modVer.cardUni')}</span>
           </div>
           <div className="student-card__body">
             <div className="student-card__photo" aria-hidden="true">
@@ -21,35 +24,35 @@ export function SampleStudentCard() {
             </div>
             <dl className="student-card__fields">
               <div>
-                <dt>Прізвище, ім’я</dt>
-                <dd>Іваненко Олена</dd>
+                <dt>{t('modVer.cardName')}</dt>
+                <dd>{t('modVer.cardNameValue')}</dd>
               </div>
               <div>
-                <dt>Факультет</dt>
-                <dd>Інформатики</dd>
+                <dt>{t('modVer.cardFaculty')}</dt>
+                <dd>{t('modVer.cardFacultyValue')}</dd>
               </div>
               <div>
-                <dt>Форма, курс</dt>
-                <dd>Денна, 2 курс</dd>
+                <dt>{t('modVer.cardForm')}</dt>
+                <dd>{t('modVer.cardFormValue')}</dd>
               </div>
               <div>
-                <dt>Дійсний до</dt>
+                <dt>{t('modVer.cardValid')}</dt>
                 <dd>30.06.2027</dd>
               </div>
             </dl>
           </div>
           <div className="student-card__bottom">
             <span>№ 00000000</span>
-            <span className="student-card__stamp">Зразок</span>
+            <span className="student-card__stamp">{t('modVer.cardStamp')}</span>
           </div>
-          <figcaption className="visually-hidden">Вигадані дані, лише для прикладу.</figcaption>
+          <figcaption className="visually-hidden">{t('modVer.cardCaption')}</figcaption>
         </figure>
         <ol className="sample-check__list">
-          <li>Ім’я на документі збігається з іменем у профілі студента.</li>
-          <li>Документ чинний: «Дійсний до» ще не минуло, або є довідка про навчання цього року.</li>
-          <li>Видно назву закладу, і вона збігається з доменом пошти студента.</li>
-          <li>Фото, номер і печатка не замальовані й не змонтовані.</li>
-          <li>Якщо щось не так, відхиліть і напишіть, що саме переробити.</li>
+          <li>{t('modVer.check1')}</li>
+          <li>{t('modVer.check2')}</li>
+          <li>{t('modVer.check3')}</li>
+          <li>{t('modVer.check4')}</li>
+          <li>{t('modVer.check5')}</li>
         </ol>
       </div>
     </section>

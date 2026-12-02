@@ -1,4 +1,4 @@
-import { EXPERIENCE_CONFIRMED_LABEL_UK } from '@ctoc/shared';
+import { useI18n } from '../../../lib/i18n';
 import { formatDate } from '../../../lib/money';
 
 export interface ExperienceRecord {
@@ -16,21 +16,22 @@ export interface ExperienceRecord {
  * to add, edit or delete one (US-38 sc.2).
  */
 export function ExperienceList({ records, emptyText }: { records: ExperienceRecord[]; emptyText: string }) {
+  const { t } = useI18n();
   return (
     <section aria-labelledby="experience-title">
-      <h2 id="experience-title">Досвід / Резюме</h2>
+      <h2 id="experience-title">{t('experience.title')}</h2>
       {records.length === 0 ? (
         <p>{emptyText}</p>
       ) : (
-        <ul aria-label="Досвід / Резюме" className="experience-list">
+        <ul aria-label={t('experience.title')} className="experience-list">
           {records.map((record) => (
             <li key={record.id}>
               <article aria-labelledby={`experience-${record.id}`}>
                 <h3 id={`experience-${record.id}`}>{record.title}</h3>
-                <p className="badge badge-verified">{EXPERIENCE_CONFIRMED_LABEL_UK}</p>
+                <p className="badge badge-verified">{t('experience.confirmed')}</p>
                 <p className="bio">{record.description}</p>
                 <p>
-                  Виконано: <time dateTime={record.completedAt}>{formatDate(record.completedAt)}</time>
+                  {t('experience.doneAt')} <time dateTime={record.completedAt}>{formatDate(record.completedAt)}</time>
                 </p>
               </article>
             </li>

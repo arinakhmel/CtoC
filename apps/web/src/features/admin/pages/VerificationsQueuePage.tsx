@@ -1,7 +1,8 @@
-import { LIMITS, MESSAGES_UK, VERIFICATION_STATUS_LABELS_UK } from '@ctoc/shared';
+import { LIMITS, MESSAGES_UK } from '@ctoc/shared';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL, ApiClientError } from '../../../lib/api';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 import { formatDate } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { useDecideVerification, useVerificationQueue, type ModVerification } from '../queries/verifications';
@@ -19,19 +20,20 @@ function VerificationItem({ item, decide }: { item: ModVerification; decide: Ret
   const [reasonError, setReasonError] = useState<string | null>(null);
   const busy = decide.isPending && decide.variables?.id === item.id;
   const titleId = `verification-${item.id}`;
+  const { t } = useI18n();
 
   return (
     <article aria-labelledby={titleId}>
       <h2 id={titleId}>{item.student.displayName}</h2>
       <p>
-        {item.student.email}, подано <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+        {t('modVer.submitted', { email: item.student.email })} <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
       </p>
       <p className="card-status">
-        Статус: <strong className="status-pill" data-status={item.status}>{VERIFICATION_STATUS_LABELS_UK[item.status]}</strong>
+        {t('common.status')} <strong className="status-pill" data-status={item.status}>{t(`status.verification.${item.status}` as MessageKey)}</strong>
       </p>
       <p>
         <a href={`${API_BASE_URL}/files/${encodeURIComponent(item.file.id)}`} target="_blank" rel="noreferrer">
-          Переглянути документ
+          {t('modVer.open')}
         </a>{' '}
         ({item.file.originalName})
       </p>
@@ -39,17 +41,17 @@ function VerificationItem({ item, decide }: { item: ModVerification; decide: Ret
       {!rejecting && (
         <p>
           <button type="button" disabled={busy} onClick={() => decide.mutate({ id: item.id, action: 'approve' })}>
-            Схвалити
+            {t('modVer.approve')}
           </button>{' '}
           <button type="button" disabled={busy} onClick={() => setRejecting(true)}>
-            Відхилити
+            {t('common.reject')}
           </button>
         </p>
       )}
 
       {rejecting && (
         <form
-          aria-label="Відхилення документа"
+          aria-label={t('modVer.rejectForm')}
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -60,7 +62,7 @@ function VerificationItem({ item, decide }: { item: ModVerification; decide: Ret
             decide.mutate({ id: item.id, action: 'reject', reason: reason.trim() });
           }}
         >
-          <label htmlFor={`${titleId}-reason`}>Причина для студента</label>
+          <label htmlFor={`${titleId}-reason`}>{t('common.reasonForStudent')}</label>
           <textarea
             id={`${titleId}-reason`}
             value={reason}
@@ -78,10 +80,10 @@ function VerificationItem({ item, decide }: { item: ModVerification; decide: Ret
             </p>
           )}
           <button type="submit" disabled={busy}>
-            Підтвердити відхилення
+            {t('common.confirmReject')}
           </button>{' '}
           <button type="button" disabled={busy} onClick={() => setRejecting(false)}>
-            Скасувати
+            {t('common.cancel')}
           </button>
         </form>
       )}
@@ -98,6 +100,7 @@ export function VerificationsQueuePage({ page }: { page: PageConfig }) {
   const navigate = useNavigate();
   const queue = useVerificationQueue();
   const decide = useDecideVerification();
+  const { t } = useI18n();
 
   const loadCode = queue.isError ? codeOf(queue.error) : null;
   const decideCode = decide.isError ? codeOf(decide.error) : null;
@@ -107,24 +110,37 @@ export function VerificationsQueuePage({ page }: { page: PageConfig }) {
   }, [loadCode, decideCode, navigate]);
 
   const shownError = [decideCode, loadCode].find((code) => code && code !== 'AUTH_REQUIRED');
+  // US-39 sc.3: someone who is not a moderator gets only the access message, not the moderator's instructions.
+  const forbidden = loadCode === 'ROLE_FORBIDDEN';
+
+  if (forbidden) {
+    return (
+      <article aria-labelledby="page-title">
+        <h1 id="page-title"><PageTitle page={page} /></h1>
+        <p role="alert">{messageFor('ROLE_FORBIDDEN')}</p>
+        <p>
+          <Link to="/">{t('common.home')}</Link>
+        </p>
+      </article>
+    );
+  }
 
   return (
     <article aria-labelledby="page-title">
       <h1 id="page-title"><PageTitle page={page} /></h1>
       <p className="page-lead">
-        У черзі документи зі статусом <strong className="status-pill" data-status="pending">{VERIFICATION_STATUS_LABELS_UK.pending}</strong>. Відкрийте документ і перевірте,
-        що його надіслав справжній студент.
+        {t('modVer.lead1')} <strong className="status-pill" data-status="pending">{t('status.verification.pending')}</strong>. {t('modVer.lead2')}
       </p>
 
       {shownError && <p role="alert">{messageFor(shownError)}</p>}
       {decide.isSuccess && (
-        <p role="status">{decide.data.verification.status === 'approved' ? 'Студента підтверджено.' : 'Документ відхилено, студент отримає причину.'}</p>
+        <p role="status">{decide.data.verification.status === 'approved' ? t('modVer.approved') : t('modVer.rejected')}</p>
       )}
 
-      {queue.isPending && <p>Завантаження…</p>}
-      {queue.isSuccess && queue.data.length === 0 && <p className="empty-filter">Документів на перевірку немає.</p>}
+      {queue.isPending && <p>{t('common.loading')}</p>}
+      {queue.isSuccess && queue.data.length === 0 && <p className="empty-filter">{t('modVer.empty')}</p>}
       {queue.isSuccess && queue.data.length > 0 && (
-        <ul aria-label="Документи на перевірку">
+        <ul aria-label={t('modVer.list')}>
           {queue.data.map((item) => (
             <li key={item.id}>
               <VerificationItem item={item} decide={decide} />

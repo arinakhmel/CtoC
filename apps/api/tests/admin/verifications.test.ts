@@ -157,6 +157,18 @@ describe('US-39 scenarios', () => {
     expect(sent[0]!.text).toContain('Фото нечитабельне');
   });
 
+  it('US-39 sc.2 a reason that already ends with a full stop is not followed by a second one in the notification and the letter', async () => {
+    const { student, request } = await studentWithRequest();
+
+    const res = await reject(request.id, { reason: 'Документ недійсний. Завантажте чинний квиток.' }, moderator.cookie);
+
+    expect(res.status).toBe(200);
+    const text = (await notificationsOf(student.cookie)).body.notifications[0].text as string;
+    expect(text).toBe('Вашу верифікацію відхилено. Причина: Документ недійсний. Завантажте чинний квиток. Ви можете завантажити новий документ');
+    expect(sent[0]!.text).toContain('квиток. Ви можете');
+    expect(sent[0]!.text).not.toContain('..');
+  });
+
   it('US-39 sc.3 a student is 403 ROLE_FORBIDDEN on the list and both decisions, even with an invalid body; a customer is 403; no session is 401', async () => {
     const { request } = await studentWithRequest();
     const student = await loginAs('student');

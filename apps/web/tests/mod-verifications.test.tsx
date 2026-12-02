@@ -103,4 +103,17 @@ describe('/mod/verifications: the moderator decides on a student document (US-39
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Рішення вже ухвалено');
   });
+
+  it('US-39 sc.3 a student who opens the link gets only «Доступ заборонено», not the moderator\'s queue or instructions', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (url.startsWith('/api/mod/verifications') ? apiError('ROLE_FORBIDDEN', 403) : json({ status: 'ok' }))),
+    );
+    open();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Доступ заборонено');
+    expect(screen.queryByText('Що перевіряти')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Документи на перевірку' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'На головну' })).toHaveAttribute('href', '/');
+  });
 });
