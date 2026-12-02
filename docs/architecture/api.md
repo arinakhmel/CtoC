@@ -463,6 +463,19 @@ US-21. The caller's own notifications (ids are UUIDv7, so they sort by time). Wi
 
 A notification is created inside the business transaction it reports (INV-23), through `notifyExecutorSelected(tx, …)` of the notifications service. If that transaction fails, no notification exists (US-21/S2).
 
+**Emails to the task owner (US-47, US-48, US-49, OQ-51).** Three of these notifications are also sent by email through the `Mailer` (Brevo or SMTP when configured, otherwise the console and the dev outbox), in Ukrainian, to the owner's address; the in-app notification stays and is unchanged. Every other notification stays in-app only (A-15).
+
+| Event | Subject | Text | Link (`APP_URL` + path) |
+|---|---|---|---|
+| a student applied (US-47) | «Новий відгук на завдання «Назва»» | «Студент подав відгук на ваше завдання «Назва». Переглянути кандидатів: …» | `/c/tasks/:taskId` |
+| a result version was submitted (US-48, each version) | «Студент надіслав результат за завданням «Назва» на перевірку» | the same sentence and «… можна на сторінці завдання: …» | `/c/tasks/:taskId` |
+| the task was published (US-49) | «Ваше завдання «Назва» опубліковано» | the same sentence and «Сторінка завдання: …» | `/c/tasks/:taskId` |
+| the task was rejected (US-49) | «Ваше завдання «Назва» відхилено» | «Ваше завдання «Назва» відхилено. Причина: [the saved reason, word for word]» and the link | `/c/tasks/:taskId` |
+
+- **When.** One email per successful event, sent **after** the transaction that caused it has committed (never inside it, so a rollback sends nothing). A refused, repeated or lost-race action (409, 403, 404, 400, a rolled-back 500) sends none. The web and Telegram decisions on a task both run `publishTask` / `rejectTask`, which send the email, so the owner gets one whichever entrance decided.
+- **Failure.** A delivery error is logged (never the address or the text) and swallowed: the saved action, the in-app notification and the answer to the caller are unchanged. There is no retry or queue in the MVP, so a failed email is lost.
+- **Links** are built from `APP_URL` (a trailing slash is dropped; the local default is `http://localhost:5173`). The subject is one line whatever the title holds.
+
 The types that exist, with the text of each (the text is built by the server from the type and the payload, the UI shows it as it is):
 
 | `type` | Who gets it | `text` | `payload` | Link on `/notifications` |
@@ -872,7 +885,7 @@ The executor sends the saved files to the customer. No body is read: nothing in 
 1. the task moves from `in_progress`, or `revision`, to `in_review` by a conditional update, which is also the first write and so the task lock that US-28 and US-29 must take (OQ-35 i). A task that is already `in_review` is 409 `ALREADY_IN_REVIEW` (US-28/S3, a double click or a second tab); any other state of the executor's own task (`done`, `cancelled`) is 409 `INVALID_TRANSITION`. A task nobody was chosen for has no executor, so it is 403 `NOT_EXECUTOR` before this step (INV-14);
 2. the `draft` version must exist and hold at least one file, otherwise 409 `NO_RESULT_FILES` and step 1 is rolled back (US-28/S2). The page also keeps the button off while there is no file;
 3. the version moves from `draft` to `submitted` and gets `submittedAt`;
-4. the customer who owns the task gets a `result_submitted` notification (US-48): «Студент надіслав результат за завданням «Парсер сайту» на перевірку», payload `{ taskId, taskTitle }`. A refused submit creates none (US-48/S2). Each submitted version creates its own, also after a revision (US-48/S3). It is an in-app notification only, no email (A-15).
+4. the customer who owns the task gets a `result_submitted` notification (US-48): «Студент надіслав результат за завданням «Парсер сайту» на перевірку», payload `{ taskId, taskTitle }`. A refused submit creates none (US-48/S2). Each submitted version creates its own, also after a revision (US-48/S3). The same owner also gets **one email** per submitted version, after the commit (§4.3b, OQ-51): subject «Студент надіслав результат за завданням «Назва» на перевірку», the title and a link to `/c/tasks/:taskId`. A refused or repeated submit sends none.
 
 The unknown task is 404, anyone but the executor 403 `NOT_EXECUTOR` (OQ-35 b). The deadline does not block a submit (OQ-35 e). The chat stays open in `in_review` (INV-22) and the files are locked: an upload is 409 `RESULT_LOCKED`.
 

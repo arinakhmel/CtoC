@@ -23,7 +23,7 @@ Everything the system or the team depends on outside our own code. For each: wha
 
 ## Email (SMTP provider)
 
-- **What we take:** delivery of transactional emails. Registration confirmation and resend (US-06, US-07) and password reset (US-51). Nothing else is sent by email (in-app notifications cover the rest, A-15).
+- **What we take:** delivery of transactional emails. Registration confirmation and resend (US-06, US-07) and password reset (US-51). Since OQ-51 the task owner also gets an email for a new application (US-47), a submitted result version (US-48) and the publication or rejection of the task, with the saved reason (US-49), after the commit and next to the in-app notification; a failed send never undoes the action. Everything else stays in-app only (A-15).
 - **Integration type:** a `Mailer` port (ADR-0006). The hosted implementation uses SMTP credentials from environment variables. The local implementation is console output plus a dev-only outbox page that shows the confirmation link.
 - **Constraints:** free tiers limit volume and sender reputation, and a new sender domain often lands in spam. Check current limits when choosing.
 - **If unavailable:** registration still works. Confirmation emails do not arrive. The fallback for a demo is seeded, already-confirmed accounts and the outbox page. The system must not fail registration because a send failed. It records the failure and offers «Надіслати лист повторно» (US-07/S3).
