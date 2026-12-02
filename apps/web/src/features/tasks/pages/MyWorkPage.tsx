@@ -1,4 +1,3 @@
-import { MESSAGES_UK, TASK_STATUS_UK, type TaskStatus } from '@ctoc/shared';
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
@@ -6,14 +5,16 @@ import { formatDeadline, formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { useMyWork } from '../queries/work';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /** /me/work: US-22. «Мої активні завдання»: the tasks the student is the executor of, with status, price and deadline. */
 export function MyWorkPage({ page }: { page: PageConfig }) {
   const navigate = useNavigate();
   const work = useMyWork();
+  const { t } = useI18n();
 
   const errorCode = work.isError ? (work.error instanceof ApiClientError ? work.error.code : 'UNKNOWN_ERROR') : null;
 
@@ -28,21 +29,21 @@ export function MyWorkPage({ page }: { page: PageConfig }) {
       {errorCode && errorCode !== 'AUTH_REQUIRED' && (
         <p role="alert">
           {messageFor(errorCode)}{' '}
-          {errorCode === 'STUDENT_NOT_VERIFIED' && <Link to="/me/verification">Пройти верифікацію</Link>}
-          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">Підтвердити пошту</Link>}
+          {errorCode === 'STUDENT_NOT_VERIFIED' && <Link to="/me/verification">{t('common.verify')}</Link>}
+          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">{t('common.confirmEmail')}</Link>}
         </p>
       )}
 
-      {work.isPending && <p role="status">Завантаження…</p>}
+      {work.isPending && <p role="status">{t('common.loading')}</p>}
 
       {work.isSuccess && work.data.length === 0 && (
         <p role="status">
-          Активних завдань поки немає. <Link to="/feed">Знайти завдання</Link>
+          {t('myWork.empty')} <Link to="/feed">{t('myApps.find')}</Link>
         </p>
       )}
 
       {work.isSuccess && work.data.length > 0 && (
-        <ul aria-label="Мої активні завдання">
+        <ul aria-label={t('myWork.list')}>
           {work.data.map((task) => (
             <li key={task.id}>
               <article aria-labelledby={`work-${task.id}`}>
@@ -50,11 +51,11 @@ export function MyWorkPage({ page }: { page: PageConfig }) {
                   <Link to={`/work/${task.id}`}>{task.title}</Link>
                 </h2>
                 <p>
-                  Статус: <strong className="status-pill" data-status={task.status}>{task.status ? TASK_STATUS_UK[task.status as TaskStatus] : ''}</strong>
+                  {t('common.status')} <strong className="status-pill" data-status={task.status}>{task.status ? t(`status.task.${task.status}` as MessageKey) : ''}</strong>
                 </p>
-                <p>Узгоджена ціна: {formatUah(task.priceKopecks)}</p>
+                <p>{t('myWork.price', { price: formatUah(task.priceKopecks) })}</p>
                 <p>
-                  Виконати до: <time dateTime={task.deadlineAt}>{formatDeadline(task.deadlineAt)}</time>
+                  {t('task.deadline')} <time dateTime={task.deadlineAt}>{formatDeadline(task.deadlineAt)}</time>
                 </p>
               </article>
             </li>

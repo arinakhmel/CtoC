@@ -1,19 +1,20 @@
-import { checkResultUpload, isResultEditable, MESSAGES_UK, RESULT_FILE_MESSAGES_UK } from '@ctoc/shared';
+import { checkResultUpload, isResultEditable } from '@ctoc/shared';
 import { useRef, useState, type FormEvent } from 'react';
 import { API_BASE_URL, ApiClientError } from '../../../lib/api';
 import { useDeleteResultFile, useResult, useSubmitResult, useUploadResultFile, type ResultFile } from '../queries/result';
+import { errorText } from '../../../lib/errorText';
+import { translate, currentLang, useI18n } from '../../../lib/i18n';
 
 const MB = 1024 * 1024;
-export const sizeLabel = (bytes: number): string => (bytes >= MB ? `${(bytes / MB).toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`);
+export const sizeLabel = (bytes: number): string =>
+  bytes >= MB ? `${(bytes / MB).toFixed(1)} ${translate(currentLang(), 'result.mb')}` : `${Math.max(1, Math.round(bytes / 1024))} ${translate(currentLang(), 'result.kb')}`;
 
 /** Result texts for the two codes that read differently for a document (api.md §3), the common dictionary for the rest. */
-const messageFor = (code: string): string => {
-  if (code === 'NETWORK_ERROR') return 'Немає зв’язку із сервером. Спробуйте ще раз.';
-  if (code === 'FILE_TYPE_NOT_ALLOWED' || code === 'FILE_TOO_LARGE') return RESULT_FILE_MESSAGES_UK[code];
-  return (MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR;
-};
+const messageFor = (code: string): string => errorText(code, 'INTERNAL_ERROR', true);
 
-const FileRow = ({ file, onDelete, deleteDisabled }: { file: ResultFile; onDelete?: () => void; deleteDisabled?: boolean }) => (
+const FileRow = ({ file, onDelete, deleteDisabled }: { file: ResultFile; onDelete?: () => void; deleteDisabled?: boolean }) => {
+  const { t } = useI18n();
+  return (
   <li>
     <a href={`${API_BASE_URL}/files/${encodeURIComponent(file.id)}`} download={file.name}>
       {file.name}
@@ -22,13 +23,14 @@ const FileRow = ({ file, onDelete, deleteDisabled }: { file: ResultFile; onDelet
     {onDelete && (
       <>
         {' '}
-        <button type="button" disabled={deleteDisabled} aria-label={`Видалити файл ${file.name}`} onClick={onDelete}>
-          Видалити
+        <button type="button" disabled={deleteDisabled} aria-label={t('result.deleteFile', { name: file.name })} onClick={onDelete}>
+          {t('result.delete')}
         </button>
       </>
     )}
   </li>
-);
+  );
+};
 
 /**
  * US-27. The upload zone of the executor's card `/work/:taskId`: choose a file, «Зберегти результат», and the list of what is
@@ -45,6 +47,7 @@ const FileRow = ({ file, onDelete, deleteDisabled }: { file: ResultFile; onDelet
  */
 export function ResultUpload({ taskId, status }: { taskId: string; status: string | undefined }) {
   const result = useResult(taskId);
+  const { t } = useI18n();
   const upload = useUploadResultFile(taskId);
   const submit = useSubmitResult(taskId);
   const remove = useDeleteResultFile(taskId);
@@ -77,7 +80,7 @@ export function ResultUpload({ taskId, status }: { taskId: string; status: strin
     event.preventDefault();
     setFormError(null);
     if (!file) {
-      setFormError('Оберіть файл результату');
+      setFormError(t('result.chooseFile'));
       return;
     }
     const rejected = checkResultUpload({ mime: file.type, sizeBytes: file.size, fileName: file.name });
@@ -104,31 +107,31 @@ export function ResultUpload({ taskId, status }: { taskId: string; status: strin
   const lastReturn = status === 'revision' ? result.data?.lastReturn : null;
   return (
     <section aria-labelledby="result-title">
-      <h2 id="result-title">Результат</h2>
+      <h2 id="result-title">{t('result.title')}</h2>
 
       {result.isError && <p role="alert">{messageFor(result.error instanceof ApiClientError ? result.error.code : 'UNKNOWN_ERROR')}</p>}
 
       {lastReturn && (
         <section aria-labelledby="sent-back-title">
-          <h3 id="sent-back-title">Замовник повернув результат на доопрацювання</h3>
+          <h3 id="sent-back-title">{t('result.returned')}</h3>
           <p style={{ whiteSpace: 'pre-wrap' }}>{lastReturn.comment}</p>
         </section>
       )}
 
       {files.length > 0 ? (
-        <ul aria-label="Завантажені файли">
+        <ul aria-label={t('result.files')}>
           {files.map((item) => (
             <FileRow key={item.id} file={item} deleteDisabled={remove.isPending || submit.isPending} {...(canDelete ? { onDelete: () => void onDelete(item.id) } : {})} />
           ))}
         </ul>
       ) : (
-        result.isSuccess && <p>Файлів результату ще немає.</p>
+        result.isSuccess && <p>{t('result.noFiles')}</p>
       )}
 
       {isResultEditable(status) && (
-        <form onSubmit={onSubmit} noValidate aria-label="Завантаження результату">
+        <form onSubmit={onSubmit} noValidate aria-label={t('result.form')}>
           <p>
-            <label htmlFor="result-file">Файл результату (до 50 МБ)</label>
+            <label htmlFor="result-file">{t('result.fileLabel')}</label>
             <input
               id="result-file"
               ref={input}
@@ -143,7 +146,7 @@ export function ResultUpload({ taskId, status }: { taskId: string; status: strin
             </p>
           )}
           <button type="submit" disabled={upload.isPending}>
-            Зберегти результат
+            {t('result.save')}
           </button>
         </form>
       )}
@@ -157,26 +160,26 @@ export function ResultUpload({ taskId, status }: { taskId: string; status: strin
               aria-describedby={canSend ? undefined : 'submit-hint'}
               onClick={onSendForReview}
             >
-              Надіслати на перевірку
+              {t('result.send')}
             </button>
           </p>
           {!canSend && result.isSuccess && (
             <p id="submit-hint">
               {needsNewVersion
-                ? 'Завантажте нову версію результату, щоб надіслати її знову. Файли повернутої версії змінити не можна.'
-                : 'Щоб надіслати результат, спочатку збережіть хоча б один файл.'}
+                ? t('result.needNewVersion')
+                : t('result.needFile')}
             </p>
           )}
         </div>
       )}
 
-      {status === 'in_review' && <p role="status">Результат на перевірці, редагування заблоковано до рішення замовника.</p>}
+      {status === 'in_review' && <p role="status">{t('result.locked')}</p>}
 
       {/* Outside the blocks above: after a 409 the page fetches the task again and they go away, the message must stay. */}
       {submitError && <p role="alert">{submitError}</p>}
       {removeError && <p role="alert">{removeError}</p>}
 
-      {submit.isSuccess && <p role="status">Результат надіслано на перевірку. Замовник отримав сповіщення.</p>}
+      {submit.isSuccess && <p role="status">{t('result.sent')}</p>}
     </section>
   );
 }

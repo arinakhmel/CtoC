@@ -1,5 +1,4 @@
 import {
-  MESSAGES_UK,
   applicationReceivedPayloadSchema,
   executorSelectedPayloadSchema,
   taskPublishedPayloadSchema,
@@ -17,9 +16,9 @@ import { formatDeadline } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { useMarkRead, useNotifications, type AppNotification } from '../queries/notifications';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /**
  * Where a notification leads. «Вас обрано виконавцем» goes to the executor's card of the task (`/work/:id`); «Студент надіслав
@@ -90,9 +89,9 @@ export function NotificationsPage({ page }: { page: PageConfig }) {
 
       {shownError && <p role="alert">{messageFor(shownError)}</p>}
 
-      {notifications.isPending && <p role="status">Завантаження…</p>}
+      {notifications.isPending && <p role="status">{t('common.loading')}</p>}
 
-      {notifications.isSuccess && notifications.data.length === 0 && <p role="status">Сповіщень поки немає.</p>}
+      {notifications.isSuccess && notifications.data.length === 0 && <p role="status">{t('notif.empty')}</p>}
 
       {notifications.isSuccess && notifications.data.length > 0 && (
         <FilterTabs tabs={TABS} items={all} value={tabs.value} onChange={tabs.setValue} />
@@ -100,12 +99,12 @@ export function NotificationsPage({ page }: { page: PageConfig }) {
       {notifications.isSuccess && notifications.data.length > 0 && tabs.visible.length === 0 && <p className="empty-filter">{t('filters.empty')}</p>}
 
       {tabs.visible.length > 0 && (
-        <ul aria-label="Сповіщення">
+        <ul aria-label={t('notif.list')}>
           {tabs.visible.map((notification) => (
             <li key={notification.id}>
               <article aria-label={notification.text}>
                 <p className="notice-text">
-                  {!notification.read && <strong className="tag-new">Нове: </strong>}
+                  {!notification.read && <strong className="tag-new">{t('notif.new')}</strong>}
                   {notification.text}
                 </p>
                 <p className="card-meta">
@@ -114,12 +113,12 @@ export function NotificationsPage({ page }: { page: PageConfig }) {
                 <div className="card-actions">
                   {linkOf(notification) && (
                     <Link className="link-ghost link-ghost--sm" to={linkOf(notification)!}>
-                      {notification.type.startsWith('verification_') ? 'Відкрити верифікацію' : 'Відкрити завдання'}
+                      {t(notification.type.startsWith('verification_') ? 'notif.openVerification' : 'notif.openTask')}
                     </Link>
                   )}
                   {!notification.read && (
                     <button type="button" className="button-quiet" disabled={markRead.isPending} onClick={() => markRead.mutate(notification.id)}>
-                      Позначити прочитаним
+                      {t('notif.markRead')}
                     </button>
                   )}
                 </div>
@@ -129,7 +128,7 @@ export function NotificationsPage({ page }: { page: PageConfig }) {
         </ul>
       )}
       <p>
-        <Link to="/feed">До завдань</Link>
+        <Link to="/feed">{t('notif.toTasks')}</Link>
       </p>
     </article>
   );

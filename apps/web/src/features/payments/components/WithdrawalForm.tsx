@@ -1,4 +1,4 @@
-import { createWithdrawalSchema, MESSAGES_UK, type CreateWithdrawalInput } from '@ctoc/shared';
+import { createWithdrawalSchema, type CreateWithdrawalInput } from '@ctoc/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -6,9 +6,9 @@ import { ApiClientError } from '../../../lib/api';
 import { useI18n } from '../../../lib/i18n';
 import { formatUah, uahToKopecks } from '../../../lib/money';
 import { useRequestWithdrawal } from '../queries/withdrawals';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /**
  * US-36 sc.1–sc.3. The withdrawal form of `/me/finance`: the amount in UAH and a Ukrainian card number. «Вивести кошти» checks the

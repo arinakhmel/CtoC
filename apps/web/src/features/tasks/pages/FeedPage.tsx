@@ -1,4 +1,3 @@
-import { MESSAGES_UK } from '@ctoc/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
@@ -9,9 +8,9 @@ import { applyFeedFilter, EMPTY_FEED_FILTER, FeedFilters } from '../components/F
 import { PriceBlock } from '../components/PriceBlock';
 import { useFeed } from '../queries/feed';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /** /feed: US-12. Cards with description, fixed price and deadline. No price input anywhere (US-13). */
 export function FeedPage({ page }: { page: PageConfig }) {
@@ -38,13 +37,13 @@ export function FeedPage({ page }: { page: PageConfig }) {
       {errorCode && errorCode !== 'AUTH_REQUIRED' && (
         <p role="alert">
           {messageFor(errorCode)}{' '}
-          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">Підтвердити пошту</Link>}
+          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">{t('common.confirmEmail')}</Link>}
         </p>
       )}
 
-      {feed.isPending && <p role="status">Завантаження…</p>}
+      {feed.isPending && <p role="status">{t('common.loading')}</p>}
 
-      {feed.isSuccess && tasks.length === 0 && <p role="status">Поки що немає доступних завдань.</p>}
+      {feed.isSuccess && tasks.length === 0 && <p role="status">{t('feedPage.empty')}</p>}
 
       {tasks.length > 0 && (
         <section className="list-toolbar" aria-label={t('feed.toolbar')}>
@@ -65,7 +64,7 @@ export function FeedPage({ page }: { page: PageConfig }) {
       )}
 
       {shown.length > 0 && (
-        <ul aria-label="Доступні завдання" className="card-grid">
+        <ul aria-label={t('feedPage.list')} className="card-grid">
           {shown.map((task) => (
             <li key={task.id}>
               <article aria-labelledby={`task-${task.id}`}>
@@ -73,9 +72,9 @@ export function FeedPage({ page }: { page: PageConfig }) {
                   <Link to={`/tasks/${task.id}`}>{task.title}</Link>
                 </h2>
                 <p className="card-text">{task.description}</p>
-                <PriceBlock priceKopecks={task.priceKopecks} netKopecks={task.netKopecks} grossLabel="Ціна замовника" compact />
+                <PriceBlock priceKopecks={task.priceKopecks} netKopecks={task.netKopecks} grossLabel={t('feedPage.gross')} compact />
                 <p className="card-meta">
-                  Виконати до: <time dateTime={task.deadlineAt}>{formatDeadline(task.deadlineAt)}</time>
+                  {t('feedPage.deadline')} <time dateTime={task.deadlineAt}>{formatDeadline(task.deadlineAt)}</time>
                 </p>
               </article>
             </li>
@@ -85,7 +84,7 @@ export function FeedPage({ page }: { page: PageConfig }) {
 
       {feed.hasNextPage && (
         <button type="button" onClick={() => feed.fetchNextPage()} disabled={feed.isFetchingNextPage}>
-          Показати ще
+          {t('feedPage.more')}
         </button>
       )}
     </article>

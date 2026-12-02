@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { loginSchema, MESSAGES_UK, type LoginInput } from '@ctoc/shared';
+import { loginSchema, type LoginInput } from '@ctoc/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,8 @@ import { ME_KEY } from '../queries/session';
 import { ResendForm } from './ConfirmEmailPage';
 import { TeamLogin } from '../components/TeamLogin';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
+import { useI18n } from '../../../lib/i18n';
 
 /** Start page by role (US-45 checklist): student → feed, customer → «Мої завдання», moderator → verification queue. */
 const HOME_BY_ROLE: Record<SessionUser['user']['role'], string> = {
@@ -20,13 +22,13 @@ const HOME_BY_ROLE: Record<SessionUser['user']['role'], string> = {
   moderator: '/mod/verifications',
 };
 
-const messageFor = (code: string | undefined): string | undefined =>
-  code ? (MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR : undefined;
+const messageFor = (code: string | undefined): string | undefined => (code ? errorText(code, 'INTERNAL_ERROR') : undefined);
 
 /** /login: US-45. An unconfirmed user may log in but can only resend the confirmation email. */
 export function LoginPage({ page }: { page: PageConfig }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   // US-46/S3: the visitor was sent here from a protected page, or the session expired during an action.
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const sessionEnded = notice === 'AUTH_REQUIRED';
@@ -52,9 +54,9 @@ export function LoginPage({ page }: { page: PageConfig }) {
       navigate(HOME_BY_ROLE[user.role]);
     } catch (error) {
       if (error instanceof ApiClientError) {
-        setFormError(error.code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : (messageFor(error.code) ?? MESSAGES_UK.INTERNAL_ERROR));
+        setFormError(errorText(error.code));
       } else {
-        setFormError(MESSAGES_UK.INTERNAL_ERROR);
+        setFormError(errorText('INTERNAL_ERROR'));
       }
     }
   });
@@ -63,10 +65,10 @@ export function LoginPage({ page }: { page: PageConfig }) {
     return (
       <article aria-labelledby="page-title">
         <h1 id="page-title"><PageTitle page={page} /></h1>
-        <p role="alert">{MESSAGES_UK.EMAIL_NOT_CONFIRMED}. Ми можемо надіслати лист підтвердження ще раз.</p>
+        <p role="alert">{errorText('EMAIL_NOT_CONFIRMED')}. {t('login.resendHint')}</p>
         <ResendForm defaultEmail={unconfirmedEmail} />
         <p>
-          <Link to="/">На головну</Link>
+          <Link to="/">{t('common.home')}</Link>
         </p>
       </article>
     );
@@ -75,18 +77,18 @@ export function LoginPage({ page }: { page: PageConfig }) {
   return (
     <article aria-labelledby="page-title">
       <h1 id="page-title"><PageTitle page={page} /></h1>
-      {sessionEnded && <p role="status">{MESSAGES_UK.AUTH_REQUIRED}</p>}
-      {passwordWasReset && <p role="status">Пароль змінено. Увійдіть із новим паролем.</p>}
-      <form onSubmit={onSubmit} noValidate aria-label="Вхід">
+      {sessionEnded && <p role="status">{errorText('AUTH_REQUIRED')}</p>}
+      {passwordWasReset && <p role="status">{t('login.passwordChanged')}</p>}
+      <form onSubmit={onSubmit} noValidate aria-label={t('login.form')}>
         <p>
-          <label htmlFor="login-email">Електронна пошта</label>
+          <label htmlFor="login-email">{t('account.email')}</label>
           <input id="login-email" type="email" autoComplete="email" aria-invalid={!!errors.email} aria-describedby="login-email-error" {...register('email')} />
           <span id="login-email-error" role="alert">
             {messageFor(errors.email?.message)}
           </span>
         </p>
         <p>
-          <label htmlFor="login-password">Пароль</label>
+          <label htmlFor="login-password">{t('account.password')}</label>
           <input id="login-password" type="password" autoComplete="current-password" aria-invalid={!!errors.password} aria-describedby="login-password-error" {...register('password')} />
           <span id="login-password-error" role="alert">
             {messageFor(errors.password?.message)}
@@ -94,18 +96,18 @@ export function LoginPage({ page }: { page: PageConfig }) {
         </p>
         {formError && <p role="alert">{formError}</p>}
         <button type="submit" disabled={isSubmitting}>
-          Увійти
+          {t('login.submit')}
         </button>
       </form>
       <TeamLogin />
       <p>
-        <Link to="/forgot-password">Забули пароль?</Link>
+        <Link to="/forgot-password">{t('login.forgot')}</Link>
       </p>
       <p>
-        <Link to="/register">Створити акаунт</Link>
+        <Link to="/register">{t('login.register')}</Link>
       </p>
       <p>
-        <Link to="/">На головну</Link>
+        <Link to="/">{t('common.home')}</Link>
       </p>
     </article>
   );

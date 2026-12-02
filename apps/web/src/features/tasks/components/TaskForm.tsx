@@ -1,11 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { checkTaskPhotoUpload, createTaskSchema, MESSAGES_UK, type CreateTaskInput } from '@ctoc/shared';
+import { checkTaskPhotoUpload, createTaskSchema, type CreateTaskInput } from '@ctoc/shared';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
 import { createTask, uploadTaskPhoto } from '../queries/createTask';
 import { StarHint } from '../../../ui/StarHint';
+import { errorText } from '../../../lib/errorText';
+import { currentLang, translate, useI18n, type MessageKey } from '../../../lib/i18n';
 
 /** The photo is not a field of the form schema: it is uploaded first and only its id goes with the task (api.md §4.4a). */
 type FormValues = Omit<CreateTaskInput, 'photoFileId'>;
@@ -15,16 +17,11 @@ const FIELDS: (keyof FormValues)[] = ['title', 'description', 'priceKopecks', 'd
 const formSchema = createTaskSchema.omit({ photoFileId: true });
 
 /** Message for a validation code coming from the shared schema (its zod messages are error codes). */
-const messageFor = (code: string | undefined): string | undefined =>
-  code ? ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.VALIDATION_FAILED) : undefined;
+const messageFor = (code: string | undefined): string | undefined => (code ? errorText(code, 'VALIDATION_FAILED') : undefined);
 
 /** The photo field has its own texts: the document ones in the dictionary say «або PDF», which is wrong here. */
 const photoMessageFor = (code: string): string =>
-  code === 'FILE_TYPE_NOT_ALLOWED'
-    ? 'Дозволено лише зображення JPG або PNG'
-    : code === 'NETWORK_ERROR'
-      ? 'Немає зв’язку із сервером. Спробуйте ще раз.'
-      : (messageFor(code) ?? MESSAGES_UK.INTERNAL_ERROR);
+  code === 'FILE_TYPE_NOT_ALLOWED' ? translate(currentLang(), 'taskForm.photoType') : errorText(code, 'INTERNAL_ERROR');
 
 /** The form shows UAH; the API takes integer kopecks. Not a number gives NaN, which the schema rejects. */
 const uahToKopecks = (uah: string): number => (uah.trim() === '' ? Number.NaN : Math.round(Number(uah.replace(',', '.')) * 100));
@@ -44,10 +41,10 @@ const localInDays = (days: number): string => {
 };
 
 /** Quick deadlines under the date field. */
-const DEADLINE_PRESETS = [
-  { days: 3, label: 'Через 3 дні' },
-  { days: 7, label: 'Через тиждень' },
-  { days: 14, label: 'Через 2 тижні' },
+const DEADLINE_PRESETS: { days: number; label: MessageKey }[] = [
+  { days: 3, label: 'taskForm.in3days' },
+  { days: 7, label: 'taskForm.in1week' },
+  { days: 14, label: 'taskForm.in2weeks' },
 ];
 
 /**
@@ -57,6 +54,7 @@ const DEADLINE_PRESETS = [
  */
 export function TaskForm() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [sent, setSent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [needsConfirm, setNeedsConfirm] = useState(false);
@@ -129,7 +127,7 @@ export function TaskForm() {
         return;
       }
       if (!(error instanceof ApiClientError)) {
-        setFormError(MESSAGES_UK.INTERNAL_ERROR);
+        setFormError(errorText('INTERNAL_ERROR'));
         return;
       }
       let mapped = 0;
@@ -141,7 +139,7 @@ export function TaskForm() {
         }
       }
       if (mapped === 0) {
-        setFormError(error.code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : (messageFor(error.code) ?? MESSAGES_UK.INTERNAL_ERROR));
+        setFormError(errorText(error.code));
       }
       setNeedsConfirm(error.code === 'EMAIL_NOT_CONFIRMED');
     }
@@ -153,36 +151,33 @@ export function TaskForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-label="Нове завдання">
+    <form onSubmit={onSubmit} noValidate aria-label={t('taskForm.form')}>
       <p>
-        <label htmlFor="title">Назва</label>
+        <label htmlFor="title">{t('taskForm.title')}</label>
         <input id="title" type="text" aria-invalid={!!errors.title} aria-describedby="title-error" {...register('title', clearSent)} />
         <span id="title-error" role="alert">
           {fieldMessage('title')}
         </span>
       </p>
-      <StarHint label="Приклад назви">
-        <p>«Telegram-бот для запису клієнтів у барбершоп»</p>
-        <p>Коротко й конкретно: що зробити і для кого. Без «терміново» та знаків оклику.</p>
+      <StarHint label={t('taskForm.titleExample')}>
+        <p>{t('taskForm.titleSample')}</p>
+        <p>{t('taskForm.titleTip')}</p>
       </StarHint>
       <p>
-        <label htmlFor="description">Опис</label>
+        <label htmlFor="description">{t('taskForm.description')}</label>
         <textarea id="description" rows={6} aria-invalid={!!errors.description} aria-describedby="description-error" {...register('description', clearSent)} />
         <span id="description-error" role="alert">
           {fieldMessage('description')}
         </span>
       </p>
-      <StarHint label="Приклад опису">
-        <p>
-          Потрібен бот у Telegram, через який клієнти записуються на стрижку. Клієнт обирає майстра, день і вільний час; адміністратор отримує повідомлення про
-          новий запис.
-        </p>
-        <p>Що віддати: код на GitHub, коротку інструкцію запуску. Стек: Python (aiogram), дані можна тримати в SQLite.</p>
-        <p>Що вже є: список майстрів і робочі години, дамо в таблиці.</p>
+      <StarHint label={t('taskForm.descriptionExample')}>
+        <p>{t('taskForm.descriptionSample1')}</p>
+        <p>{t('taskForm.descriptionSample2')}</p>
+        <p>{t('taskForm.descriptionSample3')}</p>
       </StarHint>
       <p>
-        <label htmlFor="price">Ціна, грн</label>
-        <span className="input-suffix" data-suffix="грн">
+        <label htmlFor="price">{t('taskForm.price')}</label>
+        <span className="input-suffix" data-suffix={t('taskForm.currency')}>
           <input
             id="price"
             type="number"
@@ -199,7 +194,7 @@ export function TaskForm() {
         </span>
       </p>
       <p>
-        <label htmlFor="photo">Фото (необов’язково)</label>
+        <label htmlFor="photo">{t('taskForm.photo')}</label>
         <input
           key={photoInputKey}
           id="photo"
@@ -213,13 +208,13 @@ export function TaskForm() {
             setSent(false);
           }}
         />
-        <span id="photo-hint">JPG або PNG, до 10 МБ. Фото побачать модератори та студенти на сторінці опублікованого завдання.</span>
+        <span id="photo-hint">{t('taskForm.photoHint')}</span>
         <span id="photo-error" role="alert">
           {photoError}
         </span>
       </p>
       <p>
-        <label htmlFor="deadline">Строк виконання</label>
+        <label htmlFor="deadline">{t('taskForm.deadline')}</label>
         <input
           id="deadline"
           type="datetime-local"
@@ -231,10 +226,10 @@ export function TaskForm() {
             deadlineRef.current = element;
           }}
         />
-        <span className="date-presets" role="group" aria-label="Швидкий вибір строку">
+        <span className="date-presets" role="group" aria-label={t('taskForm.presets')}>
           {DEADLINE_PRESETS.map((preset) => (
             <button key={preset.days} type="button" className="button-quiet" onClick={() => pickDeadline(preset.days)}>
-              {preset.label}
+              {t(preset.label)}
             </button>
           ))}
         </span>
@@ -245,13 +240,13 @@ export function TaskForm() {
 
       {formError && (
         <p role="alert">
-          {formError} {needsConfirm && <Link to="/confirm-email">Підтвердити пошту</Link>}
+          {formError} {needsConfirm && <Link to="/confirm-email">{t('common.confirmEmail')}</Link>}
         </p>
       )}
       <button type="submit" disabled={isSubmitting}>
-        Опублікувати на перевірку
+        {t('taskForm.submit')}
       </button>
-      {sent && <p role="status">Завдання надіслано на модерацію.</p>}
+      {sent && <p role="status">{t('taskForm.sent')}</p>}
     </form>
   );
 }

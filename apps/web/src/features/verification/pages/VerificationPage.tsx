@@ -1,16 +1,18 @@
-import { checkDocumentUpload, MESSAGES_UK } from '@ctoc/shared';
+import { checkDocumentUpload } from '@ctoc/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
 import type { PageConfig } from '../../../routes.config';
 import { getMyVerification, submitVerification, type Verification } from '../queries/verification';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /** /me/verification: US-08. A student uploads a JPG, PNG or PDF and sees the status of the request. */
 export function VerificationPage({ page }: { page: PageConfig }) {
+  const { t, lang } = useI18n();
   const [loaded, setLoaded] = useState(false);
   const [verification, setVerification] = useState<Verification | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -72,22 +74,22 @@ export function VerificationPage({ page }: { page: PageConfig }) {
       {loadError && (
         <p role="alert">
           {loadError}{' '}
-          <Link to="/login">Увійти</Link>
+          <Link to="/login">{t('login.submit')}</Link>
         </p>
       )}
 
       {loaded && !loadError && verification && (
         <section aria-labelledby="status-title">
-          <h2 id="status-title">Статус запиту</h2>
-          <p role="status">{verification.label}</p>
-          {verification.status === 'rejected' && verification.reason && <p>Причина: {verification.reason}</p>}
+          <h2 id="status-title">{t('verify.status')}</h2>
+          <p role="status">{lang === 'en' ? t(`status.verification.${verification.status}` as MessageKey) : verification.label}</p>
+          {verification.status === 'rejected' && verification.reason && <p>{t('verify.reason', { reason: verification.reason })}</p>}
         </section>
       )}
 
       {loaded && !loadError && !pending && !approved && (
-        <form onSubmit={onSubmit} noValidate aria-label="Підтвердження статусу студента">
+        <form onSubmit={onSubmit} noValidate aria-label={t('verify.form')}>
           <p>
-            <label htmlFor="document">Студентський квиток або довідка (JPG, PNG або PDF, до 10 МБ)</label>
+            <label htmlFor="document">{t('verify.document')}</label>
             <input
               id="document"
               type="file"
@@ -100,13 +102,13 @@ export function VerificationPage({ page }: { page: PageConfig }) {
             {formError}
           </p>
           <button type="submit" disabled={submitting}>
-            Надіслати на перевірку
+            {t('verify.submit')}
           </button>
         </form>
       )}
 
       <p>
-        <Link to="/">На головну</Link>
+        <Link to="/">{t('common.home')}</Link>
       </p>
     </article>
   );

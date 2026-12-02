@@ -1,12 +1,13 @@
-import { LIMITS, MESSAGES_UK, returnForRevisionSchema, type TaskStatus } from '@ctoc/shared';
+import { LIMITS, returnForRevisionSchema, type TaskStatus } from '@ctoc/shared';
 import { useState, type FormEvent } from 'react';
 import { API_BASE_URL, ApiClientError } from '../../../lib/api';
 import { formatUah } from '../../../lib/money';
+import { useI18n } from '../../../lib/i18n';
 import { useAcceptResult, useResult, useReturnResult } from '../queries/result';
 import { sizeLabel } from './ResultUpload';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /**
  * The comment is checked in the browser with the schema of the server (shared `returnForRevisionSchema`): empty or only spaces is
@@ -31,6 +32,7 @@ const commentErrorOf = (comment: string): string | null => {
  */
 export function ResultReview({ taskId, status }: { taskId: string; status: TaskStatus }) {
   const result = useResult(taskId);
+  const { t } = useI18n();
   const accept = useAcceptResult(taskId);
   const giveBack = useReturnResult(taskId);
   const [confirming, setConfirming] = useState(false);
@@ -70,12 +72,12 @@ export function ResultReview({ taskId, status }: { taskId: string; status: TaskS
 
   return (
     <section aria-labelledby="review-title">
-      <h2 id="review-title">Результат виконавця</h2>
+      <h2 id="review-title">{t('review.title')}</h2>
 
       {resultError && <p role="alert">{messageFor(resultError)}</p>}
 
       {files.length > 0 ? (
-        <ul aria-label="Файли результату">
+        <ul aria-label={t('review.files')}>
           {files.map((file) => (
             <li key={file.id}>
               <a href={`${API_BASE_URL}/files/${encodeURIComponent(file.id)}`} download={file.name}>
@@ -86,36 +88,36 @@ export function ResultReview({ taskId, status }: { taskId: string; status: TaskS
           ))}
         </ul>
       ) : (
-        result.isSuccess && <p>Файлів результату немає.</p>
+        result.isSuccess && <p>{t('review.noFiles')}</p>
       )}
 
       {canDecide && !returning && (
         confirming ? (
-          <div role="group" aria-label="Підтвердження прийняття результату">
-            <p>Прийняти результат і завершити угоду? Кошти буде розблоковано для виплати студенту, дію не можна скасувати.</p>
+          <div role="group" aria-label={t('review.acceptGroup')}>
+            <p>{t('review.acceptQuestion')}</p>
             <button type="button" disabled={busy} onClick={() => accept.mutate(undefined, { onSettled: () => setConfirming(false) })}>
-              Підтвердити
+              {t('common.confirm')}
             </button>{' '}
             <button type="button" disabled={busy} onClick={() => setConfirming(false)}>
-              Скасувати
+              {t('common.cancel')}
             </button>
           </div>
         ) : (
           <p>
             <button type="button" disabled={busy} onClick={() => setConfirming(true)}>
-              Прийняти результат
+              {t('review.accept')}
             </button>{' '}
             <button type="button" disabled={busy} onClick={openReturn}>
-              На доопрацювання
+              {t('review.toRevision')}
             </button>
           </p>
         )
       )}
 
       {canDecide && returning && (
-        <form onSubmit={sendReturn} noValidate aria-label="Повернення на доопрацювання">
+        <form onSubmit={sendReturn} noValidate aria-label={t('review.returnForm')}>
           <p>
-            <label htmlFor="return-comment">Коментар до доопрацювання</label>
+            <label htmlFor="return-comment">{t('review.comment')}</label>
             <br />
             <textarea
               id="return-comment"
@@ -126,7 +128,7 @@ export function ResultReview({ taskId, status }: { taskId: string; status: TaskS
               onChange={(event) => setComment(event.target.value)}
             />
           </p>
-          <p id="return-comment-counter" aria-label="Кількість символів">
+          <p id="return-comment-counter" aria-label={t('review.counter')}>
             {length} / {LIMITS.revisionCommentMax}
           </p>
           {shownCommentError && (
@@ -135,26 +137,26 @@ export function ResultReview({ taskId, status }: { taskId: string; status: TaskS
             </p>
           )}
           <button type="submit" disabled={busy || overLimit}>
-            Надіслати
+            {t('review.send')}
           </button>{' '}
           <button type="button" disabled={busy} onClick={closeReturn}>
-            Скасувати
+            {t('common.cancel')}
           </button>
         </form>
       )}
 
       {status === 'revision' && result.data?.lastReturn && (
         <section aria-labelledby="sent-back-title">
-          <h3 id="sent-back-title">Ваш коментар до доопрацювання</h3>
+          <h3 id="sent-back-title">{t('review.yourComment')}</h3>
           <p style={{ whiteSpace: 'pre-wrap' }}>{result.data.lastReturn.comment}</p>
         </section>
       )}
 
-      {status === 'done' && <p role="status">Угоду завершено: результат прийнято, виплату студенту нараховано.</p>}
+      {status === 'done' && <p role="status">{t('review.done')}</p>}
 
       {/* Outside the blocks above: the page fetches the task again after a 409 and they go away, the message must stay. */}
-      {accept.isSuccess && <p role="status">Результат прийнято. Студенту нараховано {formatUah(accept.data.payout.netKopecks)}.</p>}
-      {giveBack.isSuccess && <p role="status">Результат повернуто студенту. Він побачить ваш коментар і зможе завантажити нову версію.</p>}
+      {accept.isSuccess && <p role="status">{t('review.accepted', { amount: formatUah(accept.data.payout.netKopecks) })}</p>}
+      {giveBack.isSuccess && <p role="status">{t('review.returned')}</p>}
       {acceptErrorCode && <p role="alert">{messageFor(acceptErrorCode)}</p>}
       {returnErrorCode && <p role="alert">{messageFor(returnErrorCode)}</p>}
     </section>

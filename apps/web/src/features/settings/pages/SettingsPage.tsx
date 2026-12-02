@@ -1,13 +1,14 @@
-import { formatCommission, MESSAGES_UK, percentToBp, updateSettingsSchema } from '@ctoc/shared';
+import { formatCommission, percentToBp, updateSettingsSchema } from '@ctoc/shared';
 import { useEffect, useState } from 'react';
 import { useForm, type Resolver, type ResolverResult } from 'react-hook-form';
 import { ApiClientError } from '../../../lib/api';
 import type { PageConfig } from '../../../routes.config';
 import { useModSettings, useUpdateSettings } from '../queries/settings';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
+import { useI18n } from '../../../lib/i18n';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 type FormValues = { percent: string };
 
@@ -23,6 +24,7 @@ const toField = (bp: number): string => formatCommission(bp).replace('%', '').re
 
 /** /mod/settings: US-03 sc.3. The moderator sets the commission in percent; the form checks it with the shared rule, the server again. */
 export function SettingsPage({ page }: { page: PageConfig }) {
+  const { t } = useI18n();
   const stored = useModSettings();
   const update = useUpdateSettings();
   const [saved, setSaved] = useState<number | null>(null);
@@ -48,22 +50,21 @@ export function SettingsPage({ page }: { page: PageConfig }) {
   return (
     <article aria-labelledby="page-title">
       <h1 id="page-title"><PageTitle page={page} /></h1>
-      {stored.isPending && <p role="status">Завантаження…</p>}
+      {stored.isPending && <p role="status">{t('common.loading')}</p>}
       {loadError && (
         <>
           <p role="alert">{messageFor(loadError)}</p>
           <button type="button" onClick={() => void stored.refetch()} disabled={stored.isFetching}>
-            Спробувати ще раз
+            {t('terms.retry')}
           </button>
         </>
       )}
       {stored.isSuccess && (
-        <form aria-label="Комісія платформи" noValidate onSubmit={onSubmit}>
+        <form aria-label={t('terms.commissionTitle')} noValidate onSubmit={onSubmit}>
           <p>
-            Зараз діє: <strong>{formatCommission(stored.data.commissionBp)}</strong>. Нова ставка діє для завдань, які будуть опубліковані після зміни;
-            опубліковані завдання її не змінюють.
+            {t('settings.current')} <strong>{formatCommission(stored.data.commissionBp)}</strong>. {t('settings.note')}
           </p>
-          <label htmlFor="commission">Комісія, %</label>
+          <label htmlFor="commission">{t('settings.label')}</label>
           <input
             id="commission"
             inputMode="decimal"
@@ -79,13 +80,13 @@ export function SettingsPage({ page }: { page: PageConfig }) {
           />
           {errors.percent && (
             <p id="commission-error" role="alert">
-              {MESSAGES_UK.VALIDATION_FAILED}
+              {errorText('VALIDATION_FAILED')}
             </p>
           )}
           {saveError && <p role="alert">{messageFor(saveError)}</p>}
-          {saved !== null && <p role="status">Збережено: {formatCommission(saved)}</p>}
+          {saved !== null && <p role="status">{t('settings.saved', { value: formatCommission(saved) })}</p>}
           <button type="submit" disabled={update.isPending}>
-            Зберегти
+            {t('common.save')}
           </button>
         </form>
       )}

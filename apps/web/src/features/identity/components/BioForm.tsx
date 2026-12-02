@@ -1,12 +1,12 @@
-import { countCharacters, LIMITS, MESSAGES_UK, updateProfileSchema } from '@ctoc/shared';
+import { countCharacters, LIMITS, updateProfileSchema } from '@ctoc/shared';
 import { useState, type FormEvent } from 'react';
 import { StarHint } from '../../../ui/StarHint';
 import { ApiClientError } from '../../../lib/api';
 import { useI18n } from '../../../lib/i18n';
 import { saveBio } from '../queries/bio';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /**
  * US-11: the «Про мене» text. A live counter counts Unicode code points like the server and the database
@@ -65,7 +65,7 @@ export function BioForm({ initialBio }: { initialBio: string }) {
         {length} / {LIMITS.bioMax}
       </p>
       <p id="bio-error" role="alert">
-        {tooLong ? MESSAGES_UK.BIO_TOO_LONG : serverError}
+        {tooLong ? errorText('BIO_TOO_LONG') : serverError}
       </p>
       <button type="submit" disabled={saving}>
         {t('common.save')}

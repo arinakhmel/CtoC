@@ -1,4 +1,3 @@
-import { MESSAGES_UK } from '@ctoc/shared';
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
@@ -11,9 +10,9 @@ import { WithdrawalList } from '../components/WithdrawalList';
 import { useFinance } from '../queries/finance';
 import { useMyWithdrawals } from '../queries/withdrawals';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /**
  * /me/finance: US-34, US-35. The student's balance «Доступно до виведення» and, for each task they were paid for, the three

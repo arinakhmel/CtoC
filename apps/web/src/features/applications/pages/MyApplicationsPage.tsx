@@ -1,13 +1,13 @@
-import { APPLICATION_STATUS_UK, MESSAGES_UK } from '@ctoc/shared';
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
-import { useI18n } from '../../../lib/i18n';
+import { useI18n, type MessageKey } from '../../../lib/i18n';
 import { FilterTabs, useFilterTabs, type FilterTab } from '../../../ui/FilterTabs';
 import { formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { useMyApplications } from '../queries/myApplications';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
 
 type Application = NonNullable<ReturnType<typeof useMyApplications>['data']>[number];
 
@@ -19,8 +19,7 @@ const TABS: FilterTab<Application>[] = [
   { id: 'rejected', label: 'filters.rejected', test: (a) => a.status === 'rejected' },
 ];
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 
 /** /me/applications: US-20. «Мої відгуки» with the current status of each application. The status comes from the API as stored. */
 export function MyApplicationsPage({ page }: { page: PageConfig }) {
@@ -43,15 +42,15 @@ export function MyApplicationsPage({ page }: { page: PageConfig }) {
       {errorCode && errorCode !== 'AUTH_REQUIRED' && (
         <p role="alert">
           {messageFor(errorCode)}{' '}
-          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">Підтвердити пошту</Link>}
+          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">{t('common.confirmEmail')}</Link>}
         </p>
       )}
 
-      {applications.isPending && <p role="status">Завантаження…</p>}
+      {applications.isPending && <p role="status">{t('common.loading')}</p>}
 
       {applications.isSuccess && applications.data.length === 0 && (
         <p role="status">
-          Ви ще не подавали відгуків. <Link to="/feed">Знайти завдання</Link>
+          {t('myApps.empty')} <Link to="/feed">{t('myApps.find')}</Link>
         </p>
       )}
 
@@ -61,7 +60,7 @@ export function MyApplicationsPage({ page }: { page: PageConfig }) {
       {applications.isSuccess && applications.data.length > 0 && tabs.visible.length === 0 && <p className="empty-filter">{t('filters.empty')}</p>}
 
       {tabs.visible.length > 0 && (
-        <ul aria-label="Мої відгуки">
+        <ul aria-label={t('myApps.list')}>
           {tabs.visible.map((application) => (
             <li key={application.id}>
               <article aria-labelledby={`application-${application.id}`}>
@@ -76,10 +75,10 @@ export function MyApplicationsPage({ page }: { page: PageConfig }) {
                   )}
                 </h2>
                 <p>
-                  Статус: <strong className="status-pill" data-status={application.status}>{APPLICATION_STATUS_UK[application.status] ?? application.status}</strong>
+                  {t('common.status')} <strong className="status-pill" data-status={application.status}>{t(`status.application.${application.status}` as MessageKey) ?? application.status}</strong>
                 </p>
-                <p>Ціна замовника: {formatUah(application.task.priceKopecks)}</p>
-                {application.note && <p>Записка: {application.note}</p>}
+                <p>{t('myApps.price', { price: formatUah(application.task.priceKopecks) })}</p>
+                {application.note && <p>{t('myApps.note', { note: application.note })}</p>}
               </article>
             </li>
           ))}

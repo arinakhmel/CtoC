@@ -1,4 +1,4 @@
-import { LIMITS, MESSAGES_UK, WITHDRAWAL_STATUSES, type WithdrawalStatus } from '@ctoc/shared';
+import { LIMITS, WITHDRAWAL_STATUSES, type WithdrawalStatus } from '@ctoc/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
@@ -7,9 +7,9 @@ import { formatDate, formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { useDecideWithdrawal, useWithdrawalQueue, type ModWithdrawal } from '../queries/withdrawals';
 import { PageTitle } from '../../../ui/PageTitle';
+import { errorText } from '../../../lib/errorText';
 
-const messageFor = (code: string): string =>
-  code === 'NETWORK_ERROR' ? 'Немає зв’язку із сервером. Спробуйте ще раз.' : ((MESSAGES_UK as Record<string, string>)[code] ?? MESSAGES_UK.INTERNAL_ERROR);
+const messageFor = (code: string): string => errorText(code);
 const codeOf = (error: unknown): string => (error instanceof ApiClientError ? error.code : 'UNKNOWN_ERROR');
 
 /** «4111 1111 1111 1111»: easier to copy into a banking app without a mistake. */
@@ -55,7 +55,7 @@ function WithdrawalItem({ withdrawal, decide }: { withdrawal: ModWithdrawal; dec
           onSubmit={(event) => {
             event.preventDefault();
             if (reason.trim() === '') {
-              setReasonError(MESSAGES_UK.REASON_REQUIRED);
+              setReasonError(errorText('REASON_REQUIRED'));
               return;
             }
             decide.mutate({ id: withdrawal.id, action: 'reject', reason: reason.trim() });
