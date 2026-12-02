@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiClientError } from '../../../lib/api';
+import { useI18n } from '../../../lib/i18n';
 import { formatUah, uahToKopecks } from '../../../lib/money';
 import { useRequestWithdrawal } from '../queries/withdrawals';
 
@@ -17,6 +18,7 @@ const messageFor = (code: string): string =>
  */
 export function WithdrawalForm({ availableKopecks }: { availableKopecks: number }) {
   const request = useRequestWithdrawal();
+  const { t } = useI18n();
   const [pending, setPending] = useState<CreateWithdrawalInput | null>(null);
   const [created, setCreated] = useState<{ amountKopecks: number; cardLast4: string } | null>(null);
   const {
@@ -46,9 +48,9 @@ export function WithdrawalForm({ availableKopecks }: { availableKopecks: number 
 
   return (
     <section aria-labelledby="withdraw-title">
-      <h2 id="withdraw-title">Вивести кошти</h2>
+      <h2 id="withdraw-title">{t('withdraw.title')}</h2>
       <form
-        aria-label="Виведення коштів на картку"
+        aria-label={t('withdraw.form')}
         noValidate
         onSubmit={handleSubmit((values) => {
           setCreated(null);
@@ -56,7 +58,7 @@ export function WithdrawalForm({ availableKopecks }: { availableKopecks: number 
           setPending(values);
         })}
       >
-        <label htmlFor="withdraw-amount">Сума, грн</label>
+        <label htmlFor="withdraw-amount">{t('withdraw.amount')}</label>
         <input
           id="withdraw-amount"
           type="text"
@@ -67,14 +69,14 @@ export function WithdrawalForm({ availableKopecks }: { availableKopecks: number 
           disabled={pending !== null || request.isPending}
           {...register('amountKopecks', { setValueAs: uahToKopecks })}
         />
-        <p id="withdraw-amount-hint">Доступно до виведення: {formatUah(availableKopecks)}.</p>
+        <p id="withdraw-amount-hint">{t('withdraw.amountHint', { amount: formatUah(availableKopecks) })}</p>
         {amountCode && (
           <p id="withdraw-amount-error" role="alert">
-            {amountCode === 'VALIDATION_FAILED' ? 'Вкажіть суму в гривнях, наприклад 500 або 250,50' : messageFor(amountCode)}
+            {amountCode === 'VALIDATION_FAILED' ? t('withdraw.amountFormat') : messageFor(amountCode)}
           </p>
         )}
 
-        <label htmlFor="withdraw-card">Номер української банківської картки</label>
+        <label htmlFor="withdraw-card">{t('withdraw.card')}</label>
         <input
           id="withdraw-card"
           type="text"
@@ -85,7 +87,7 @@ export function WithdrawalForm({ availableKopecks }: { availableKopecks: number 
           disabled={pending !== null || request.isPending}
           {...register('cardNumber')}
         />
-        <p id="withdraw-card-hint">16 цифр, пробіли можна залишити.</p>
+        <p id="withdraw-card-hint">{t('withdraw.cardHint')}</p>
         {cardCode && (
           <p id="withdraw-card-error" role="alert">
             {messageFor(cardCode)}
@@ -94,22 +96,21 @@ export function WithdrawalForm({ availableKopecks }: { availableKopecks: number 
 
         {pending === null && (
           <button type="submit" disabled={request.isPending}>
-            Вивести кошти
+            {t('withdraw.submit')}
           </button>
         )}
       </form>
 
       {pending !== null && (
-        <div role="group" aria-label="Підтвердження виведення">
+        <div role="group" aria-label={t('withdraw.confirmGroup')}>
           <p>
-            Вивести {formatUah(pending.amountKopecks)} на картку •••• {pending.cardNumber.slice(-4)}? Сума одразу зникне з доступного балансу, а
-            заявку виплатить команда платформи.
+            {t('withdraw.confirmText', { amount: formatUah(pending.amountKopecks), last4: pending.cardNumber.slice(-4) })}
           </p>
           <button type="button" onClick={confirm} disabled={request.isPending}>
-            Підтвердити
+            {t('common.confirm')}
           </button>{' '}
           <button type="button" onClick={() => setPending(null)} disabled={request.isPending}>
-            Скасувати
+            {t('common.cancel')}
           </button>
         </div>
       )}
@@ -117,7 +118,7 @@ export function WithdrawalForm({ availableKopecks }: { availableKopecks: number 
       {generalCode && <p role="alert">{messageFor(generalCode)}</p>}
       {created && (
         <p role="status">
-          Заявку на виведення {formatUah(created.amountKopecks)} на картку •••• {created.cardLast4} створено. Статус: «Очікує виплати».
+          {t('withdraw.created', { amount: formatUah(created.amountKopecks), last4: created.cardLast4 })}
         </p>
       )}
     </section>

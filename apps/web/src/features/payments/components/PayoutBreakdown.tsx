@@ -1,3 +1,4 @@
+import { useI18n } from '../../../lib/i18n';
 import { formatUah } from '../../../lib/money';
 
 interface PayoutBreakdownProps {
@@ -13,22 +14,23 @@ interface PayoutBreakdownProps {
  * of a done task (`/work/:taskId`).
  */
 export function PayoutBreakdown({ grossKopecks, commissionKopecks, netKopecks }: PayoutBreakdownProps) {
+  const { t } = useI18n();
   return (
     <dl className="price-block">
       <div className="price-block__row">
-        <dt>Загальна сума</dt>
+        <dt>{t('finance.gross')}</dt>
         <dd>
           <strong>{formatUah(grossKopecks)}</strong>
         </dd>
       </div>
       <div className="price-block__row">
-        <dt>Комісія платформи</dt>
+        <dt>{t('finance.commission')}</dt>
         <dd>
           <strong>{formatUah(commissionKopecks)}</strong>
         </dd>
       </div>
       <div className="price-block__row price-block__row--net">
-        <dt>До отримання</dt>
+        <dt>{t('finance.net')}</dt>
         <dd>
           <strong>{formatUah(netKopecks)}</strong>
         </dd>

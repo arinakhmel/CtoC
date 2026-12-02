@@ -1,3 +1,4 @@
+import { enPages, ukPages } from './i18n.pages';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
@@ -126,6 +127,8 @@ const uk = {
   'notFound.title': 'Сторінку не знайдено',
   'notFound.text': 'За цією адресою нічого немає. Можливо, посилання застаріло.',
   'notFound.home': 'На головну',
+
+  ...ukPages,
 };
 
 export type MessageKey = keyof typeof uk;
@@ -251,6 +254,8 @@ const en: Record<MessageKey, string> = {
   'notFound.title': 'Page not found',
   'notFound.text': 'There is nothing at this address. The link may be out of date.',
   'notFound.home': 'Back to home',
+
+  ...enPages,
 };
 
 export const LANGS = ['uk', 'en'] as const;

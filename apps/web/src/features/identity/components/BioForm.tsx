@@ -2,6 +2,7 @@ import { countCharacters, LIMITS, MESSAGES_UK, updateProfileSchema } from '@ctoc
 import { useState, type FormEvent } from 'react';
 import { StarHint } from '../../../ui/StarHint';
 import { ApiClientError } from '../../../lib/api';
+import { useI18n } from '../../../lib/i18n';
 import { saveBio } from '../queries/bio';
 
 const messageFor = (code: string): string =>
@@ -16,6 +17,7 @@ export function BioForm({ initialBio }: { initialBio: string }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { t } = useI18n();
 
   const length = countCharacters(bio);
   const tooLong = length > LIMITS.bioMax;
@@ -38,9 +40,9 @@ export function BioForm({ initialBio }: { initialBio: string }) {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-label="Біографія профілю">
+    <form onSubmit={onSubmit} noValidate aria-label={t('profile.bioForm')}>
       <p>
-        <label htmlFor="bio">Про мене</label>
+        <label htmlFor="bio">{t('profile.about')}</label>
         <textarea
           id="bio"
           rows={6}
@@ -54,15 +56,10 @@ export function BioForm({ initialBio }: { initialBio: string }) {
           aria-describedby="bio-counter bio-error"
         />
       </p>
-      <StarHint label="Як інші пишуть «Про мене»">
-        <p>
-          «Студентка 2 курсу ФІ НаУКМА. Пишу на Python, робила бота для студради та парсер розкладу. Люблю задачі, де треба розібратися з
-          чужими даними.»
-        </p>
-        <p>
-          «Третій курс, комп’ютерні науки. Верстаю на React і Tailwind, маю два лендинги в портфоліо. Відповідаю в той самий день.»
-        </p>
-        <p>Що писати: курс і спеціальність, з чим уже працювали, один-два приклади робіт, як швидко відповідаєте.</p>
+      <StarHint label={t('profile.bioHint')}>
+        <p>{t('profile.bioExample1')}</p>
+        <p>{t('profile.bioExample2')}</p>
+        <p>{t('profile.bioWhat')}</p>
       </StarHint>
       <p id="bio-counter">
         {length} / {LIMITS.bioMax}
@@ -71,9 +68,9 @@ export function BioForm({ initialBio }: { initialBio: string }) {
         {tooLong ? MESSAGES_UK.BIO_TOO_LONG : serverError}
       </p>
       <button type="submit" disabled={saving}>
-        Зберегти
+        {t('common.save')}
       </button>
-      {saved && <p role="status">Зміни збережено.</p>}
+      {saved && <p role="status">{t('common.saved')}</p>}
     </form>
   );
 }

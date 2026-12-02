@@ -2,6 +2,7 @@ import { MESSAGES_UK } from '@ctoc/shared';
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
+import { useI18n } from '../../../lib/i18n';
 import { formatDate, formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
 import { PayoutBreakdown } from '../components/PayoutBreakdown';
@@ -25,6 +26,7 @@ export function FinancePage({ page }: { page: PageConfig }) {
   const navigate = useNavigate();
   const finance = useFinance();
   const withdrawals = useMyWithdrawals();
+  const { t } = useI18n();
 
   const errorCode = finance.isError ? (finance.error instanceof ApiClientError ? finance.error.code : 'UNKNOWN_ERROR') : null;
 
@@ -39,17 +41,17 @@ export function FinancePage({ page }: { page: PageConfig }) {
       {errorCode && errorCode !== 'AUTH_REQUIRED' && (
         <p role="alert">
           {messageFor(errorCode)}{' '}
-          {errorCode === 'STUDENT_NOT_VERIFIED' && <Link to="/me/verification">Пройти верифікацію</Link>}
-          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">Підтвердити пошту</Link>}
+          {errorCode === 'STUDENT_NOT_VERIFIED' && <Link to="/me/verification">{t('common.verify')}</Link>}
+          {errorCode === 'EMAIL_NOT_CONFIRMED' && <Link to="/confirm-email">{t('common.confirmEmail')}</Link>}
         </p>
       )}
 
-      {finance.isPending && <p role="status">Завантаження…</p>}
+      {finance.isPending && <p role="status">{t('common.loading')}</p>}
 
       {finance.isSuccess && (
         <>
           <section aria-labelledby="finance-balance" className="finance-balance">
-            <h2 id="finance-balance">Доступно до виведення</h2>
+            <h2 id="finance-balance">{t('finance.available')}</h2>
             <p>
               <strong>{formatUah(finance.data.balance.availableKopecks)}</strong>
             </p>
@@ -59,20 +61,20 @@ export function FinancePage({ page }: { page: PageConfig }) {
           {withdrawals.isSuccess && <WithdrawalList withdrawals={withdrawals.data} />}
 
           <section aria-labelledby="finance-tasks">
-            <h2 id="finance-tasks">Виплати за завдання</h2>
+            <h2 id="finance-tasks">{t('finance.tasks')}</h2>
             {finance.data.tasks.length === 0 ? (
               <p role="status">
-                Завершених завдань поки немає. Гроші з’являться тут, коли замовник прийме ваш результат.{' '}
-                <Link to="/me/work">До моїх завдань</Link>
+                {t('finance.noTasks')}{' '}
+                <Link to="/me/work">{t('finance.toWork')}</Link>
               </p>
             ) : (
-              <ul className="finance-list" aria-label="Виплати за завдання">
+              <ul className="finance-list" aria-label={t('finance.tasks')}>
                 {finance.data.tasks.map((task) => (
                   <li key={task.taskId}>
                     <article aria-labelledby={`finance-${task.taskId}`}>
                       <h3 id={`finance-${task.taskId}`}>{task.title}</h3>
                       <p>
-                        Виплачено: <time dateTime={task.paidAt}>{formatDate(task.paidAt)}</time>
+                        {t('finance.paidAt')} <time dateTime={task.paidAt}>{formatDate(task.paidAt)}</time>
                       </p>
                       <PayoutBreakdown grossKopecks={task.grossKopecks} commissionKopecks={task.commissionKopecks} netKopecks={task.netKopecks} />
                     </article>

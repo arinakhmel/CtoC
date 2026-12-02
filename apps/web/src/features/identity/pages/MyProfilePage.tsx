@@ -2,6 +2,7 @@ import { LIMITS, MESSAGES_UK, skillSchema } from '@ctoc/shared';
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
+import { useI18n } from '../../../lib/i18n';
 import type { PageConfig } from '../../../routes.config';
 import { BioForm } from '../components/BioForm';
 import { ExperienceList, type ExperienceRecord } from '../../experience/components/ExperienceList';
@@ -28,6 +29,7 @@ export function MyProfilePage({ page }: { page: PageConfig }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     let active = true;
@@ -116,23 +118,23 @@ export function MyProfilePage({ page }: { page: PageConfig }) {
     <article aria-labelledby="page-title">
       <h1 id="page-title"><PageTitle page={page} /></h1>
       {/* INV-03: the badge follows studentVerifiedAt only (the profile body's `verified`), never the role. */}
-      {verified && <p className="badge badge-verified">Верифікований студент</p>}
+      {verified && <p className="badge badge-verified">{t('profile.verified')}</p>}
 
       {loadError && (
         <p role="alert">
-          {loadError} <Link to="/login">Увійти</Link>
+          {loadError} <Link to="/login">{t('profile.login')}</Link>
         </p>
       )}
 
       {loaded && !loadError && (
         <>
-        <form onSubmit={onSave} noValidate aria-label="Навички профілю">
+        <form onSubmit={onSave} noValidate aria-label={t('profile.skillsForm')}>
           <p className="field-row">
-            <label htmlFor="skill">Навичка</label>
+            <label htmlFor="skill">{t('profile.skill')}</label>
             <input
               id="skill"
               autoComplete="off"
-              placeholder="Наприклад, Python або SQL"
+              placeholder={t('profile.skillPlaceholder')}
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={onKeyDown}
@@ -140,43 +142,43 @@ export function MyProfilePage({ page }: { page: PageConfig }) {
               aria-invalid={fieldError !== null}
             />
             <button type="button" onClick={() => addSkill()}>
-              Додати
+              {t('profile.add')}
             </button>
           </p>
           <p id="skill-error" role="alert">
             {fieldError}
           </p>
           {offered.length > 0 && (
-            <div className="skill-suggestions" role="group" aria-label="Підказки навичок">
+            <div className="skill-suggestions" role="group" aria-label={t('profile.suggestions')}>
               {offered.map((name) => (
-                <button key={name} type="button" aria-label={`Додати навичку ${name}`} onClick={() => addSkill(name)}>
+                <button key={name} type="button" aria-label={t('profile.addSkill', { name })} onClick={() => addSkill(name)}>
                   + {name}
                 </button>
               ))}
             </div>
           )}
 
-          <ul className="chips" aria-label="Ваші навички">
+          <ul className="chips" aria-label={t('profile.yourSkills')}>
             {skills.map((name) => (
               <li key={name.toLowerCase()}>
                 {name}{' '}
-                <button type="button" onClick={() => changed(skills.filter((skill) => skill !== name))} aria-label={`Видалити навичку ${name}`}>
-                  Видалити
+                <button type="button" onClick={() => changed(skills.filter((skill) => skill !== name))} aria-label={t('profile.removeSkill', { name })}>
+                  {t('profile.remove')}
                 </button>
               </li>
             ))}
           </ul>
           <p>
-            {skills.length} з {LIMITS.skillsMax}
+            {t('profile.count', { count: skills.length, max: LIMITS.skillsMax })}
           </p>
 
           {formError && <p role="alert">{formError}</p>}
           <button type="submit" disabled={saving}>
-            Зберегти зміни
+            {t('profile.saveChanges')}
           </button>
           {saved && (
             <p role="status">
-              Зміни збережено. <Link to={`/u/${userId}`}>Мій публічний профіль</Link>
+              {t('common.saved')} <Link to={`/u/${userId}`}>{t('profile.myPublic')}</Link>
             </p>
           )}
         </form>
@@ -184,13 +186,18 @@ export function MyProfilePage({ page }: { page: PageConfig }) {
         {/* US-37, US-38: read only. Records are added by the platform when a customer accepts a result; there is no form for them. */}
         <ExperienceList
           records={experience}
-          emptyText="Записи про досвід додаються автоматично, коли замовник приймає ваш результат. Додати їх вручну не можна."
+          emptyText={t('experience.emptyOwn')}
         />
+        {/* US-38: the verified records are meant to be shown to customers and employers, so the public page is always one link away. */}
+        <p>
+          <Link to={`/u/${userId}`}>{t('profile.asCustomersSee')}</Link> ·{' '}
+          <Link to="/resume-info">{t('profile.markMeaning')}</Link>
+        </p>
         </>
       )}
 
       <p>
-        <Link to="/">На головну</Link>
+        <Link to="/">{t('common.home')}</Link>
       </p>
     </article>
   );

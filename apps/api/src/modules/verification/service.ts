@@ -228,7 +228,7 @@ async function sendResultEmail(to: string, approved: boolean, reason: string | n
         : {
             to,
             subject: 'Верифікацію студента відхилено в CtoC',
-            text: `Вашу верифікацію відхилено.${reason ? ` Причина: ${reason}.` : ''} Ви можете завантажити новий документ: ${link}`,
+            text: `Вашу верифікацію відхилено.${reason ? ` Причина: ${reason.trim()}${/[.!?…]$/.test(reason.trim()) ? '' : '.'}` : ''} Ви можете завантажити новий документ: ${link}`,
             link,
           },
     );
