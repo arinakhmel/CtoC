@@ -1,6 +1,7 @@
 import {
   applicationReceivedPayloadSchema,
   executorSelectedPayloadSchema,
+  messageReceivedPayloadSchema,
   resultAcceptedPayloadSchema,
   resultReturnedPayloadSchema,
   resultSubmittedPayloadSchema,
@@ -10,6 +11,7 @@ import {
   verificationRejectedPayloadSchema,
   type ApplicationReceivedPayload,
   type ExecutorSelectedPayload,
+  type MessageReceivedPayload,
   type VerificationRejectedPayload,
   type ResultAcceptedPayload,
   type ResultReturnedPayload,
@@ -94,6 +96,15 @@ export const taskRejectedPayload = (task: { id: string; title: string }, reason:
   reason,
 });
 
+/** A new chat message: «Нове повідомлення в чаті завдання «[Назва]»». The text of the message is not in it. */
+export const messageReceivedText = (taskTitle: string): string => `Нове повідомлення в чаті завдання «${taskTitle}»`;
+
+export const messageReceivedPayload = (task: { id: string; title: string }, forCustomer: boolean): MessageReceivedPayload => ({
+  taskId: task.id,
+  taskTitle: task.title,
+  forCustomer,
+});
+
 /** The stored payload as an object, or null if it is not valid JSON of the expected shape. */
 export function parsePayload(payloadJson: string): unknown {
   try {
@@ -134,6 +145,10 @@ export function notificationText(type: string, payload: unknown): string {
   if (type === 'task_published') {
     const parsed = taskPublishedPayloadSchema.safeParse(payload);
     if (parsed.success) return taskPublishedText(parsed.data.taskTitle);
+  }
+  if (type === 'message_received') {
+    const parsed = messageReceivedPayloadSchema.safeParse(payload);
+    if (parsed.success) return messageReceivedText(parsed.data.taskTitle);
   }
   if (type === 'task_rejected') {
     const parsed = taskRejectedPayloadSchema.safeParse(payload);

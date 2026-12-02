@@ -1,6 +1,7 @@
 import {
   applicationReceivedPayloadSchema,
   executorSelectedPayloadSchema,
+  messageReceivedPayloadSchema,
   taskPublishedPayloadSchema,
   taskRejectedPayloadSchema,
   resultAcceptedPayloadSchema,
@@ -37,6 +38,12 @@ const linkOf = (notification: AppNotification): string | null => {
   if (notification.type === 'result_submitted') {
     const parsed = resultSubmittedPayloadSchema.safeParse(notification.payload);
     return parsed.success ? `/c/tasks/${parsed.data.taskId}` : null;
+  }
+  if (notification.type === 'message_received') {
+    // A new chat message: the chat is on the customer's card for the customer and on the workspace for the executor.
+    const parsed = messageReceivedPayloadSchema.safeParse(notification.payload);
+    if (!parsed.success) return null;
+    return parsed.data.forCustomer ? `/c/tasks/${parsed.data.taskId}` : `/work/${parsed.data.taskId}`;
   }
   if (notification.type === 'result_returned') {
     // US-33: «Замовник повернув результат…» goes to the executor's card, where the comment of the customer is shown.

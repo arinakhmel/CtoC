@@ -65,6 +65,14 @@ export const applicationReceivedPayloadSchema = z.object({
 });
 export type ApplicationReceivedPayload = z.infer<typeof applicationReceivedPayloadSchema>;
 
+/** The payload of a `message_received` notification: a new chat message. `forCustomer` tells the web which card holds the chat. */
+export const messageReceivedPayloadSchema = z.object({
+  taskId: z.string().min(1),
+  taskTitle: z.string().min(1),
+  forCustomer: z.boolean(),
+});
+export type MessageReceivedPayload = z.infer<typeof messageReceivedPayloadSchema>;
+
 /** US-40/S2, US-49: the payload of a `task_rejected` notification. The reason of the moderator is part of the text the customer reads. */
 export const taskRejectedPayloadSchema = z.object({
   taskId: z.string().min(1),

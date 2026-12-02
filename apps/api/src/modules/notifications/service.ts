@@ -1,10 +1,10 @@
 import type { NotificationsQuery } from '@ctoc/shared';
 import type { Prisma, User } from '@prisma/client';
 import { ApiError } from '../../errors';
-import { applicationReceivedPayload, executorSelectedPayload, resultAcceptedPayload, resultReturnedPayload, resultSubmittedPayload, taskPublishedPayload, taskRejectedPayload, verificationRejectedPayload } from './domain';
+import { applicationReceivedPayload, executorSelectedPayload, messageReceivedPayload, resultAcceptedPayload, resultReturnedPayload, resultSubmittedPayload, taskPublishedPayload, taskRejectedPayload, verificationRejectedPayload } from './domain';
 import { assertCanUseNotifications } from './policy';
-export { emailApplicationReceived, emailResultSubmitted, emailTaskPublished, emailTaskRejected } from './email';
-import { insertNotification, listNotificationsOfUser, markNotificationRead, notificationExistsForUser } from './repo';
+export { emailApplicationReceived, emailMessageReceived, emailResultSubmitted, emailTaskPublished, emailTaskRejected } from './email';
+import { hasUnreadMessageNotification, insertNotification, listNotificationsOfUser, markNotificationRead, notificationExistsForUser } from './repo';
 
 /**
  * US-39 (A-15). The student is told in the transaction of the decision that the document was approved, so the text is true
@@ -110,6 +110,26 @@ export async function notifyResultReturned(
     type: 'result_returned',
     payloadJson: JSON.stringify(resultReturnedPayload(task)),
   });
+}
+
+/**
+ * A new chat message tells the other participant, on the sender's transaction (INV-23). While the recipient still has an unread chat
+ * notification of the same task, no second one is added, so a quick exchange does not flood the list. Returns true if a notification
+ * was created, so the caller sends the email only for that one.
+ */
+export async function notifyMessageReceived(
+  tx: Prisma.TransactionClient,
+  recipientId: string,
+  task: { id: string; title: string },
+  forCustomer: boolean,
+): Promise<boolean> {
+  if (await hasUnreadMessageNotification(tx, recipientId, task.id)) return false;
+  await insertNotification(tx, {
+    userId: recipientId,
+    type: 'message_received',
+    payloadJson: JSON.stringify(messageReceivedPayload(task, forCustomer)),
+  });
+  return true;
 }
 
 /** US-40, US-49 sc.1 (INV-23). The customer is told on the transaction that publishes the task, so a rollback leaves no notification. */

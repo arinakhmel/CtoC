@@ -1,5 +1,5 @@
 import { getMailer, type Email } from '../../platform/ports/mailer';
-import { applicationReceivedText, resultSubmittedText, taskPublishedText, taskRejectedText } from './domain';
+import { applicationReceivedText, messageReceivedText, resultSubmittedText, taskPublishedText, taskRejectedText } from './domain';
 import { findEmailOfUser } from './repo';
 
 /**
@@ -60,6 +60,22 @@ export const emailResultSubmitted = (ownerId: string, task: TaskRef): Promise<vo
       };
     },
     'Result',
+  );
+
+/** A new chat message, for either participant: the link leads to the card of the task that holds the chat. The text of the message is not sent. */
+export const emailMessageReceived = (recipientId: string, task: TaskRef, forCustomer: boolean): Promise<void> =>
+  deliver(
+    recipientId,
+    (to) => {
+      const link = forCustomer ? taskLink(task.id) : `${appUrl()}/work/${encodeURIComponent(task.id)}`;
+      return {
+        to,
+        subject: oneLine(messageReceivedText(task.title)),
+        text: `У чаті завдання «${task.title}» нове повідомлення.\n\nВідповісти можна на сторінці завдання: ${link}`,
+        link,
+      };
+    },
+    'Chat message',
   );
 
 /** US-49. The moderator published the task, on the web or in Telegram. */

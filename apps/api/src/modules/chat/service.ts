@@ -2,7 +2,8 @@ import type { ChatQuery, CreateMessageInput } from '@ctoc/shared';
 import type { User } from '@prisma/client';
 import { ApiError } from '../../errors';
 import { prisma } from '../../platform/db';
-import { getTaskForChat, lockTaskForChat } from '../tasks/service';
+import { emailMessageReceived, notifyMessageReceived } from '../notifications/service';
+import { getTaskForChat, getTaskOwnerAndTitle, lockTaskForChat } from '../tasks/service';
 import { assertChatParticipant } from './policy';
 import { insertMessage, listMessages } from './repo';
 
@@ -32,8 +33,17 @@ export async function sendMessage(user: User, task: ChatTask, input: CreateMessa
   // A fast path only, from the state read by `resolveChat`. The decision is the conditional update in `lockTaskForChat` below,
   // whose row count is checked inside the transaction: the chat may have closed since the read (ADR-0007).
   if (task.chat !== 'open') throw new ApiError('CHAT_CLOSED');
-  return prisma.$transaction(async (tx) => {
+  const forCustomer = user.id !== task.customerId; // the recipient is the customer when the executor writes
+  const recipientId = forCustomer ? task.customerId : task.executorId;
+  const { message, notified, title } = await prisma.$transaction(async (tx) => {
     await lockTaskForChat(tx, task.id, user.id);
-    return insertMessage(tx, { taskId: task.id, senderId: user.id, body: input.body });
+    const message = await insertMessage(tx, { taskId: task.id, senderId: user.id, body: input.body });
+    const { title } = await getTaskOwnerAndTitle(tx, task.id);
+    // The other participant is told in the same transaction, so a rolled-back message tells no one (INV-23).
+    const notified = recipientId ? await notifyMessageReceived(tx, recipientId, { id: task.id, title }, forCustomer) : false;
+    return { message, notified, title };
   });
+  // After the commit, and only when a new notification was created: no email for every line of a quick exchange.
+  if (notified && recipientId) await emailMessageReceived(recipientId, { id: task.id, title }, forCustomer);
+  return message;
 }

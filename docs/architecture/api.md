@@ -483,6 +483,7 @@ The types that exist, with the text of each (the text is built by the server fro
 | `executor_selected` | the selected student (US-21) | «Вас обрано виконавцем завдання [Назва]» | `{ taskId, taskTitle }` | `/work/:taskId` |
 | `application_received` | the customer who owns the task (US-47) | «Новий відгук на завдання «[Назва]»» | `{ taskId, taskTitle }` | `/c/tasks/:taskId` (the candidates, US-24) |
 | `result_submitted` | the customer who owns the task (US-28, US-48) | «Студент надіслав результат за завданням «[Назва]» на перевірку» | `{ taskId, taskTitle }` | `/c/tasks/:taskId` |
+| `message_received` | the other participant of the chat, the customer or the student | «Нове повідомлення в чаті завдання «[Назва]»» (the text of the message is not in it) | `{ taskId, taskTitle, forCustomer }` | `/c/tasks/:taskId` for the customer, `/work/:taskId` for the student. Created in the transaction of the message; none is added while an unread one of the same task exists. One email, after the commit, only when a notification was created |
 | `result_returned` | the executor, the student (US-33) | «Замовник повернув результат на доопрацювання за завданням «[Назва]»» (the comment is not in it: the task card shows it) | `{ taskId, taskTitle }` | `/work/:taskId` |
 | `result_accepted` | the executor, the student (US-30) | «Ваш результат прийнято замовником! Оплату нараховано» (fixed, the title is only in the payload) | `{ taskId, taskTitle }` | `/work/:taskId` |
 

@@ -97,6 +97,7 @@ export const NOTIFICATION_TYPES = [
   'result_returned',
   'task_published',
   'task_rejected',
+  'message_received',
   'withdrawal_processed',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

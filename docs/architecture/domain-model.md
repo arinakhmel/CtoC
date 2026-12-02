@@ -117,6 +117,7 @@ A resend creates a new token and invalidates older unused ones (US-07/S3; invali
 |---|---|---|
 | `type` | Stated in requirements: `executor_selected`, `result_accepted`, `verification_rejected`. | US-21, US-30, US-39/S2 |
 | | To the customer: `application_received`, `result_submitted`, `task_published`, `task_rejected` (with the moderator's reason). | US-47, US-48, US-49 |
+| | To either chat participant: `message_received` (a new chat message; not repeated while an unread one of the same task exists). | chat (US-23) |
 | | To the student when the customer sends a result back: `result_returned` («Замовник повернув результат на доопрацювання за завданням «[Назва]»», no comment in it). | US-33 |
 | | Proposed, no story yet: `verification_approved`, `withdrawal_processed`. | A-15 |
 | `readAt` | Null means unread. | US-21/S3, US-30/S3 |
