@@ -144,7 +144,7 @@ export const findTaskOwnerAndTitle = (tx: Prisma.TransactionClient, id: string) 
   tx.task.findUniqueOrThrow({ where: { id }, select: { id: true, customerId: true, title: true } });
 
 export const findTaskOwnerView = (id: string) =>
-  prisma.task.findUnique({ where: { id }, select: { id: true, customerId: true, title: true, status: true, priceKopecks: true, executorId: true, deadlineAt: true } });
+  prisma.task.findUnique({ where: { id }, select: { id: true, customerId: true, title: true, status: true, priceKopecks: true, executorId: true, deadlineAt: true, moderationReason: true } });
 
 /**
  * US-25 sc.1, sc.2 (INV-10, ADR-0007). The one conditional update that gives a task its executor: only the owner's task, still

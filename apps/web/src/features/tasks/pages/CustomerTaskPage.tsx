@@ -64,6 +64,8 @@ export function CustomerTaskPage() {
         <>
           <p>
             Статус: <strong className="status-pill" data-status={data.task.status}>{TASK_STATUS_UK[data.task.status]}</strong>
+            {/* The text the moderator saved, as it is (api.md §4.3d): the default «Відхилено модератором» or a custom reason. */}
+            {data.task.status === 'rejected' && data.task.moderationReason && <> · Причина: {data.task.moderationReason}</>}
           </p>
           <p>Фіксована ціна: {formatUah(data.task.priceKopecks)}</p>
           <section aria-labelledby="candidates-title">

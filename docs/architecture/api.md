@@ -508,13 +508,15 @@ The answer has `truncated`: `true` when the task has more than 100 applicants an
 ```json
 200 OK
 { "task": { "id": "7d0c…", "title": "Логотип для кав’ярні", "status": "published", "priceKopecks": 50000,
-            "deadlineAt": "2030-05-20T15:30:00Z", "hasExecutor": false },
+            "deadlineAt": "2030-05-20T15:30:00Z", "hasExecutor": false, "moderationReason": null },
   "truncated": false,
   "applications": [
     { "id": "a91e…", "taskId": "7d0c…", "status": "sent", "note": "Маю досвід", "createdAt": "2026-11-12T09:15:00Z",
       "student": { "id": "5b2f…", "displayName": "Олена Коваль", "verified": true, "skills": ["HTML", "Java"], "bio": "Студентка 2 курсу" } }
   ] }
 ```
+
+`task.moderationReason` is the text saved when a moderator rejected the task, exactly as saved (§4.14a, §4.8a): «Відхилено модератором» for the default Telegram button, or the custom reason typed on the web or in Telegram. It is `null` for every other status. The page `/c/tasks/:id` shows it next to the status «Відхилено» as «Причина: …» and shows nothing when there is none (an old row). Only the owner reads it (404 for anyone else).
 
 The name links to `/u/:userId` (§4.9), a public page.
 

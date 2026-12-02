@@ -23,16 +23,18 @@ const candidate = (id: string, who: ReturnType<typeof student>, note: string | n
 let status: string;
 let applications: ReturnType<typeof candidate>[];
 let listResponse: (() => Response) | null;
+let moderationReason: string | null | undefined;
 
 beforeEach(() => {
   status = 'published';
   applications = [];
   listResponse = null;
+  moderationReason = undefined;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       if (url === '/api/tasks/t1/applications') {
-        return listResponse ? listResponse() : json({ task: { id: 't1', title: 'Логотип для кав’ярні', status, priceKopecks: 50_000 }, applications });
+        return listResponse ? listResponse() : json({ task: { id: 't1', title: 'Логотип для кав’ярні', status, priceKopecks: 50_000, ...(moderationReason !== undefined ? { moderationReason } : {}) }, applications });
       }
       if (url === '/api/tasks/t1/messages') return json({ messages: [] });
       return json({ status: 'ok' });
@@ -195,5 +197,43 @@ describe('/c/tasks/:id candidates (US-24)', () => {
     listResponse = () => apiError(code, httpStatus);
     open();
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+});
+
+describe('/c/tasks/:id: the reason of a rejected task (US-49, api.md §4.3d)', () => {
+  const open = () => render(<RouterProvider router={createTestRouter(['/c/tasks/t1'])} future={providerFuture} />);
+  const statusLine = async () => (await screen.findByText(/Статус:/)).closest('p')!;
+
+  it.each([
+    ['the default reason of a Telegram rejection', 'Відхилено модератором'],
+    ['a custom reason entered by a moderator', 'Це домашнє завдання, а не замовлення'],
+  ])('a rejected task shows «Відхилено» and %s next to it, exactly as saved', async (_name, reason) => {
+    status = 'rejected';
+    moderationReason = reason;
+    open();
+
+    const line = await statusLine();
+    expect(within(line).getByText('Відхилено')).toBeInTheDocument();
+    expect(line).toHaveTextContent(`Причина: ${reason}`);
+  });
+
+  it('a rejected task without a saved reason (an old row) shows the status and no reason line', async () => {
+    status = 'rejected';
+    moderationReason = null;
+    open();
+
+    const line = await statusLine();
+    expect(within(line).getByText('Відхилено')).toBeInTheDocument();
+    expect(line).not.toHaveTextContent('Причина');
+  });
+
+  it('a published task shows no reason, even if the answer carried one', async () => {
+    status = 'published';
+    moderationReason = 'не повинно показатися';
+    open();
+
+    const line = await statusLine();
+    expect(line).not.toHaveTextContent('Причина');
+    expect(screen.queryByText(/не повинно показатися/)).toBeNull();
   });
 });

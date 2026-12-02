@@ -367,3 +367,63 @@ describe('POST /api/webhooks/telegram: task buttons are authenticated like the o
     consoleError.mockRestore();
   });
 });
+
+describe('the customer sees the saved reason on their task page (US-49, api.md §4.3d)', () => {
+  const customerView = (cookie: string, taskId: string) => api().get(`/api/tasks/${taskId}/applications`).set('Cookie', cookie);
+
+  it('a task waiting for a decision, and a published one, have moderationReason null', async () => {
+    const { customer, taskId } = await newTask();
+    expect((await customerView(customer.cookie, taskId)).body.task).toMatchObject({ status: 'pending_moderation', moderationReason: null });
+
+    await webhook(click('task_publish', taskId));
+    expect((await customerView(customer.cookie, taskId)).body.task).toMatchObject({ status: 'published', moderationReason: null });
+  });
+
+  it('the default Telegram rejection: the customer reads «Відхилено модератором»', async () => {
+    const { customer, taskId } = await newTask();
+    await webhook(click('task_reject', taskId));
+
+    const res = await customerView(customer.cookie, taskId);
+
+    expect(res.status).toBe(200);
+    expect(res.body.task).toMatchObject({ status: 'rejected', moderationReason: 'Відхилено модератором' });
+  });
+
+  it('a custom reason typed in Telegram: the customer reads it exactly', async () => {
+    const { customer, taskId } = await newTask();
+    await webhook(click('task_reject_why', taskId));
+    await webhook({
+      message: {
+        message_id: 90,
+        chat: { id: CHAT_ID },
+        from: { id: 43, username: 'mod_ivan' },
+        text: '  Це домашнє завдання, а не замовлення  ',
+        reply_to_message: { message_id: 88, from: { id: 1, is_bot: true }, text: `Модерація завдання: причина відхилення
+#task ${taskId} ${MESSAGE_ID}` },
+      },
+    });
+
+    const res = await customerView(customer.cookie, taskId);
+
+    expect(res.body.task).toMatchObject({ status: 'rejected', moderationReason: 'Це домашнє завдання, а не замовлення' });
+  });
+
+  it('a rejection on the web: the customer reads the moderator’s text, the same field', async () => {
+    const { customer, taskId } = await newTask();
+    const moderator = await createLoggedInUser('moderator');
+    await api().post(`/api/mod/tasks/${taskId}/reject`).set('Cookie', moderator.cookie).set('Origin', ORIGIN).send({ reason: 'Схоже на курсову роботу' });
+
+    expect((await customerView(customer.cookie, taskId)).body.task).toMatchObject({ status: 'rejected', moderationReason: 'Схоже на курсову роботу' });
+  });
+
+  it('another customer still gets 404 and never the reason', async () => {
+    const { taskId } = await newTask();
+    await webhook(click('task_reject', taskId));
+    const stranger = await createLoggedInUser('customer');
+
+    const res = await customerView(stranger.cookie, taskId);
+
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(res.body)).not.toContain('Відхилено модератором');
+  });
+});
