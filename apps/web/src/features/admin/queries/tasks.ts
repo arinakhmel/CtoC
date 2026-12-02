@@ -11,6 +11,8 @@ export interface ModTask {
   customer: { id: string; displayName: string };
   status: ModTaskStatus;
   moderationReason: string | null;
+  /** The optional photo of the customer; only moderators can download it (api.md §4.4a). */
+  photo: { id: string; mime: string; sizeBytes: number } | null;
   createdAt: string;
 }
 

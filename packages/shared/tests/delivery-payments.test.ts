@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cardNumberSchema,
   checkDocumentUpload,
+  checkTaskPhotoUpload,
   checkResultUpload,
   commissionOf,
   createWithdrawalSchema,
@@ -161,5 +162,15 @@ describe('US-27 sc.2 executables by content', () => {
     expect(isExecutableContent(Buffer.from('Звіт'))).toBe(false);
     expect(isExecutableContent(new Uint8Array(0))).toBe(false);
     expect(isExecutableContent(Uint8Array.from([0x4d]))).toBe(false); // a single M is not MZ
+  });
+});
+
+describe('checkTaskPhotoUpload (api.md §4.4a)', () => {
+  const MB = 1024 * 1024;
+  it('JPG and PNG up to 10 MB pass, a PDF and anything else are FILE_TYPE_NOT_ALLOWED, one byte more is FILE_TOO_LARGE', () => {
+    for (const mime of ['image/jpeg', 'image/png']) expect(checkTaskPhotoUpload({ mime, sizeBytes: 10 * MB, fileName: 'p' })).toBeNull();
+    expect(checkTaskPhotoUpload({ mime: 'application/pdf', sizeBytes: 1, fileName: 'p.pdf' })).toBe('FILE_TYPE_NOT_ALLOWED');
+    expect(checkTaskPhotoUpload({ mime: 'image/gif', sizeBytes: 1, fileName: 'p.gif' })).toBe('FILE_TYPE_NOT_ALLOWED');
+    expect(checkTaskPhotoUpload({ mime: 'image/png', sizeBytes: 10 * MB + 1, fileName: 'p.png' })).toBe('FILE_TOO_LARGE');
   });
 });

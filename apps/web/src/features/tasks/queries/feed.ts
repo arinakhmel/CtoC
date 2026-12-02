@@ -13,6 +13,7 @@ export interface FeedTask {
   publishedAt: string | null;
 }
 
+
 export interface FeedResponse {
   tasks: FeedTask[];
   nextCursor: string | null;

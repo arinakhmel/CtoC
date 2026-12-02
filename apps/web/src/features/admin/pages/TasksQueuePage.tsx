@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../../lib/api';
 import { formatDeadline, formatUah } from '../../../lib/money';
 import type { PageConfig } from '../../../routes.config';
+import { TaskPhoto } from '../../tasks/components/TaskPhoto';
 import { useDecideTask, useTaskQueue, type ModTask } from '../queries/tasks';
 import { PageTitle } from '../../../ui/PageTitle';
 
@@ -37,6 +38,7 @@ function TaskItem({ item, decide }: { item: ModTask; decide: ReturnType<typeof u
         )}
       </p>
       <p>Замовник: {item.customer.displayName}</p>
+      {item.photo ? <TaskPhoto photo={item.photo} title={item.title} /> : <p>Фото: немає</p>}
 
       {!rejecting && (
         <p>

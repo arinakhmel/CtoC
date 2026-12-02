@@ -25,6 +25,8 @@ export const createTaskSchema = z.object({
     .string({ required_error: 'VALIDATION_FAILED', invalid_type_error: 'VALIDATION_FAILED' })
     .datetime({ message: 'VALIDATION_FAILED' })
     .refine((value) => Date.parse(value) > Date.now(), { message: 'DEADLINE_IN_PAST' }),
+  /** The optional photo, uploaded first with `POST /api/me/task-photo` (api.md §4.4a). */
+  photoFileId: z.string({ invalid_type_error: 'VALIDATION_FAILED' }).uuid('VALIDATION_FAILED').optional(),
 });
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 

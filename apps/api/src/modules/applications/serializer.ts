@@ -44,6 +44,7 @@ export const serializeOwnerTask = (task: {
   priceKopecks: number;
   deadlineAt: Date;
   executorId: string | null;
+  moderationReason: string | null;
 }) => ({
   id: task.id,
   title: task.title,
@@ -51,6 +52,8 @@ export const serializeOwnerTask = (task: {
   priceKopecks: task.priceKopecks,
   deadlineAt: task.deadlineAt.toISOString(),
   hasExecutor: task.executorId !== null,
+  // The text the moderator saved, exactly (api.md §4.3d). Only a rejected task has one; for any other status it is null.
+  moderationReason: task.status === 'rejected' ? task.moderationReason : null,
 });
 
 /** api.md §4.1. The result of selecting an executor. No ids of other applicants' students, no balances. */

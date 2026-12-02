@@ -60,6 +60,7 @@ describe('Candidate list of a task: US-24', () => {
       priceKopecks: 50_000,
       deadlineAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
       hasExecutor: false,
+      moderationReason: null,
     });
     expect(res.body.applications).toHaveLength(2);
     expect(res.body.applications.map((a: { student: { displayName: string } }) => a.student.displayName)).toEqual(['Петро Іваненко', 'Олена Коваль']);

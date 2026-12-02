@@ -52,6 +52,7 @@ describe('GET /api/tasks/:id: US-13 sc.1', () => {
         netKopecks: null,
         deadlineAt: task.deadlineAt.toISOString(),
         publishedAt: task.publishedAt!.toISOString(),
+        photo: null, // no photo attached (api.md §4.13)
       },
     });
   });
@@ -66,6 +67,7 @@ describe('GET /api/tasks/:id: US-13 sc.1', () => {
       'description',
       'id',
       'netKopecks',
+      'photo',
       'priceKopecks',
       'publishedAt',
       'title',

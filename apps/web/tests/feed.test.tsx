@@ -107,3 +107,17 @@ describe('/feed page (US-12)', () => {
     expect(screen.queryByText('Поки що немає доступних завдань.')).toBeNull();
   });
 });
+
+describe('/feed page: no photos in previews', () => {
+  it('a feed card never shows or fetches a photo, even if a card carried one (the photo is for the details page only)', async () => {
+    feedResponse = () => json({ tasks: [task(1, { photo: { id: 'p1', mime: 'image/png', sizeBytes: 3 } }), task(2)], nextCursor: null });
+
+    open();
+
+    const list = await screen.findByRole('list', { name: 'Доступні завдання' });
+    expect(within(list).getAllByRole('article')).toHaveLength(2);
+    expect(within(list).queryByRole('img')).toBeNull();
+    expect(screen.queryByText(/фото/i)).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).startsWith('/api/files/'))).toBe(false);
+  });
+});

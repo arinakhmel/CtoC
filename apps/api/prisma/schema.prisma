@@ -117,7 +117,7 @@ model ProfileSkill {
 model File {
   id           String    @id @default(uuid())
   ownerId      String    @map("owner_id")
-  kind         String // student_document | result
+  kind         String // student_document | result | task_photo
   storageKey   String    @unique @map("storage_key")
   originalName String    @map("original_name")
   mime         String
@@ -129,6 +129,7 @@ model File {
   owner                User                  @relation(fields: [ownerId], references: [id])
   verificationRequests VerificationRequest[]
   resultFiles          ResultFile[]
+  taskPhotoOf          Task?
 
   @@index([ownerId])
   @@map("files")
@@ -167,6 +168,7 @@ model Task {
   netKopecks          Int?      @map("net_kopecks")
   executorId          String?   @map("executor_id")
   moderationReason    String?   @map("moderation_reason")
+  photoFileId         String?   @unique @map("photo_file_id") // optional photo for moderators (File.kind task_photo)
   publishedAt         DateTime? @map("published_at")
   assignedAt          DateTime? @map("assigned_at")
   completedAt         DateTime? @map("completed_at")
@@ -176,6 +178,7 @@ model Task {
 
   customer          User              @relation("TaskCustomer", fields: [customerId], references: [id])
   executor          User?             @relation("TaskExecutor", fields: [executorId], references: [id], onDelete: Restrict)
+  photoFile         File?             @relation(fields: [photoFileId], references: [id])
   applications      Application[]
   resultVersions    ResultVersion[]
   messages          Message[]

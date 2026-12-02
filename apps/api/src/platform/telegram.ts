@@ -70,3 +70,54 @@ export const editCaption = (config: TelegramConfig, chatId: number, messageId: n
 /** Stops the spinner on the button. `text` is shown to the moderator as a toast. */
 export const answerCallback = (config: TelegramConfig, callbackQueryId: string, text: string) =>
   call(config, 'answerCallbackQuery', { callback_query_id: callbackQueryId, text });
+
+/** Telegram limits: a caption of a photo is 1024 characters, a text message 4096. */
+export const TELEGRAM_CAPTION_MAX = 1024;
+export const TELEGRAM_TEXT_MAX = 4096;
+
+/**
+ * The buttons under a task post (api.md §4.8a). Each carries the id of the task and fits the 64 bytes of callback_data
+ * (`task_reject_why:` plus a 36-character id is 52).
+ */
+const taskButtons = (taskId: string) => ({
+  inline_keyboard: [
+    [
+      { text: '✅ Опублікувати', callback_data: `task_publish:${taskId}` },
+      { text: '❌ Відхилити', callback_data: `task_reject:${taskId}` },
+    ],
+    [{ text: '✍️ Відхилити з причиною', callback_data: `task_reject_why:${taskId}` }],
+  ],
+});
+
+/** A task for moderation: `sendPhoto` when the customer attached a photo, `sendMessage` (text only) otherwise. Both carry the buttons. */
+export function sendTaskReview(
+  config: TelegramConfig,
+  post: { text: string; taskId: string; photo?: { bytes: Buffer; mime: string; fileName: string } },
+): Promise<void> {
+  if (!post.photo) {
+    return call(config, 'sendMessage', { chat_id: config.chatId, text: post.text, reply_markup: taskButtons(post.taskId) });
+  }
+  const form = new FormData();
+  form.set('chat_id', config.chatId);
+  form.set('caption', post.text);
+  form.set('reply_markup', JSON.stringify(taskButtons(post.taskId)));
+  form.set('photo', new Blob([new Uint8Array(post.photo.bytes)], { type: post.photo.mime }), post.photo.fileName);
+  return call(config, 'sendPhoto', form);
+}
+
+/** Replaces the text of a task post that has no photo and removes the buttons. */
+export const editText = (config: TelegramConfig, chatId: number, messageId: number, text: string) =>
+  call(config, 'editMessageText', { chat_id: chatId, message_id: messageId, text, reply_markup: { inline_keyboard: [] } });
+
+/** Removes the buttons of a post, whatever its kind (photo or text), without touching its text. */
+export const removeButtons = (config: TelegramConfig, chatId: number, messageId: number) =>
+  call(config, 'editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
+
+/** A plain message to the group. `forceReply` makes Telegram open the reply box, so the next message answers the bot. */
+export const sendMessage = (config: TelegramConfig, text: string, options: { replyTo?: number; forceReply?: boolean } = {}) =>
+  call(config, 'sendMessage', {
+    chat_id: config.chatId,
+    text,
+    ...(options.replyTo !== undefined ? { reply_parameters: { message_id: options.replyTo, allow_sending_without_reply: true } } : {}),
+    ...(options.forceReply ? { reply_markup: { force_reply: true, selective: true } } : {}),
+  });

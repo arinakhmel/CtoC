@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../platform/db';
 import { LIMITS, RESULT_EDITABLE_STATUSES, type ModTaskStatus } from '@ctoc/shared';
-import { ACCEPTABLE_STATUS, ASSIGNABLE_STATUS, CANCELLABLE_BY_OWNER, CANCELLED, CHAT_OPEN_STATUSES, DONE, IN_PROGRESS, IN_REVIEW, MODERATABLE_STATUS, PUBLISHED, REJECTED, REVISION } from './domain';
+import { ACCEPTABLE_STATUS, ASSIGNABLE_STATUS, CANCELLABLE_BY_OWNER, CANCELLED, CHAT_OPEN_STATUSES, DONE, IN_PROGRESS, IN_REVIEW, MODERATABLE_STATUS, PUBLISHED, REJECTED, REVISION, TASK_PHOTO } from './domain';
 
 /**
  * INV-06: the feed holds only published tasks that have no executor and a future deadline.
@@ -31,7 +31,11 @@ const cardSelect = {
 
 /** US-13. One task as the student may open it: the same visibility as the feed (INV-06). Anything else is absent. */
 export const findOpenTask = (id: string, now: Date) =>
-  prisma.task.findFirst({ where: { id, ...feedWhere(now) }, select: cardSelect });
+  prisma.task.findFirst({ where: { id, ...feedWhere(now) }, select: { ...cardSelect, photoFile: { select: { id: true, mime: true, sizeBytes: true } } } });
+
+/** api.md §4.4a. Is this file the photo of a task a student can open right now (the feed rule, INV-06)? Only then a student may download it. */
+export const isPhotoOfOpenTask = async (fileId: string, now: Date): Promise<boolean> =>
+  (await prisma.task.count({ where: { photoFileId: fileId, ...feedWhere(now) } })) > 0;
 
 /**
  * US-18. Runs on the transaction client. A conditional write, not a read: it takes the SQLite write lock at the first
@@ -140,7 +144,7 @@ export const findTaskOwnerAndTitle = (tx: Prisma.TransactionClient, id: string) 
   tx.task.findUniqueOrThrow({ where: { id }, select: { id: true, customerId: true, title: true } });
 
 export const findTaskOwnerView = (id: string) =>
-  prisma.task.findUnique({ where: { id }, select: { id: true, customerId: true, title: true, status: true, priceKopecks: true, executorId: true, deadlineAt: true } });
+  prisma.task.findUnique({ where: { id }, select: { id: true, customerId: true, title: true, status: true, priceKopecks: true, executorId: true, deadlineAt: true, moderationReason: true } });
 
 /**
  * US-25 sc.1, sc.2 (INV-10, ADR-0007). The one conditional update that gives a task its executor: only the owner's task, still
@@ -206,7 +210,10 @@ export const returnTaskTx = (tx: Prisma.TransactionClient, id: string, ownerId: 
   });
 
 /** US-40. The moderator's queue: oldest first, at most `LIMITS.taskQueueMax` (api.md §4.14a). */
-export const modTaskInclude = { customer: { select: { id: true, displayName: true } } } satisfies Prisma.TaskInclude;
+export const modTaskInclude = {
+  customer: { select: { id: true, displayName: true } },
+  photoFile: { select: { id: true, mime: true, sizeBytes: true } },
+} satisfies Prisma.TaskInclude;
 export const listTasksForModeration = (status: ModTaskStatus) =>
   prisma.task.findMany({ where: { status }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: LIMITS.taskQueueMax, include: modTaskInclude });
 export const findModTaskTx = (tx: Prisma.TransactionClient, id: string) =>
@@ -232,5 +239,16 @@ export const publishTaskTx = (
 export const rejectTaskTx = (tx: Prisma.TransactionClient, id: string, reason: string) =>
   tx.task.updateMany({ where: { id, status: MODERATABLE_STATUS }, data: { status: REJECTED, moderationReason: reason } });
 
-export const insertTaskAuditEvent = (tx: Prisma.TransactionClient, data: { actorId: string; action: string; entityId: string; data: Record<string, unknown> }) =>
+export const insertTaskAuditEvent = (tx: Prisma.TransactionClient, data: { actorId: string | null; action: string; entityId: string; data: Record<string, unknown> }) =>
   tx.auditEvent.create({ data: { actorId: data.actorId, action: data.action, entity: 'task', entityId: data.entityId, dataJson: JSON.stringify(data.data) } });
+
+/** api.md §4.4a. The photo the customer uploaded and has not attached to a task yet: theirs, of the right kind, not deleted. */
+export const findUnusedTaskPhotoTx = (tx: Prisma.TransactionClient, id: string, ownerId: string) =>
+  tx.file.findFirst({ where: { id, ownerId, kind: TASK_PHOTO, deletedAt: null, taskPhotoOf: null }, select: { id: true } });
+
+export const insertTaskPhotoFile = (data: { ownerId: string; storageKey: string; originalName: string; mime: string; sizeBytes: number; sha256: string }) =>
+  prisma.file.create({ data: { ...data, kind: TASK_PHOTO } });
+
+/** The task as the Telegram post shows it, with the stored photo to send. */
+export const findTaskForTelegram = (id: string) =>
+  prisma.task.findUnique({ where: { id }, include: { customer: { select: { id: true, displayName: true } }, photoFile: { select: { storageKey: true, mime: true, originalName: true } } } });

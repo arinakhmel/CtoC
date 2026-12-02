@@ -131,3 +131,22 @@ describe('resetDb helper (testing.md §3)', () => {
     await expect(createUser()).resolves.toBeTruthy();
   });
 });
+
+describe('data-model.md: files.kind and tasks.photo_file_id (api.md §4.4a)', () => {
+  const photo = (ownerId: string, kind = 'task_photo') =>
+    prisma.file.create({ data: { ownerId, kind, storageKey: `k-${Math.random()}`, originalName: 'p.jpg', mime: 'image/jpeg', sizeBytes: 10, sha256: 'x' } });
+
+  it('a task_photo file is allowed and an unknown kind is rejected by the CHECK', async () => {
+    const customer = await createUser({ role: 'customer', email: 'owner@company.com' });
+    await expect(photo(customer.id)).resolves.toBeTruthy();
+    await expect(photo(customer.id, 'avatar')).rejects.toThrow(/constraint/i);
+  });
+
+  it('one photo belongs to at most one task', async () => {
+    const customer = await createUser({ role: 'customer', email: 'owner@company.com' });
+    const file = await photo(customer.id);
+    await createTask(customer.id, { photoFileId: file.id });
+    await expect(createTask(customer.id, { photoFileId: file.id })).rejects.toMatchObject(UNIQUE_VIOLATION);
+    await expect(createTask(customer.id)).resolves.toBeTruthy(); // tasks without a photo are unlimited
+  });
+});
